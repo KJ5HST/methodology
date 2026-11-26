@@ -44,6 +44,37 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ## 2026-11
 
+### 2026-11-26 · [ad hoc] S45 close-out — replies posted on #100, #93, #95 and PR #96; #93 closed
+
+- **Action:** S45's receipt completed in `HANDOFFS.md`. All four comments were read back from the API, identical to the
+  approved text apart from a trailing newline, with no attribution lines. Next: wait for rmsharp's #95 PR, the #98
+  rebase and the #96 description fix.
+
+### 2026-11-26 · [ad hoc] PR #96: reply to rmsharp on his fix commit `b4af329`
+
+- **Action (non-commit):** [comment](https://github.com/KJ5HST/methodology/pull/96#issuecomment-7202534268). GitHub's
+  conflict is `CHANGELOG.md` only; with the union driver `b4af329` merges cleanly into `d50ce29`, so no rebase. The
+  commit is not reviewed yet. Asks for the description's test count to be fixed (68 → 89).
+
+### 2026-11-26 · [issue #95] Reply: open the fix PR, `warn`, three changes
+
+- **Action (non-commit):** [comment](https://github.com/KJ5HST/methodology/issues/95#issuecomment-7202533701). Design
+  call `warn`. Changes: rebase on `main` (Test 35's `--layout legacy` exists only in #99); under #100 (a), the guard
+  becomes `^## ACTIVE TASK` with `expect_min: 1, max: 1`; the template states the 800 B purpose floor.
+
+### 2026-11-26 · [issue #93] Closed, with #100 answered (a)
+
+- **Action (non-commit):** [comment](https://github.com/KJ5HST/methodology/issues/93#issuecomment-7202532780), then
+  closed as completed. #94 (trimmer 1.8.2) fixed all three causes for `CHANGELOG.md` and `HANDOFFS.md`; `--reverify`
+  on the adopter's 54 proofs gives 46 exit 0, 1 exit 4 and 7 exit 1. The 7 are `SESSION_NOTES.md` shards, which stay
+  red by design now that the file is transient.
+
+### 2026-11-26 · [issue #100] Reply: `SESSION_NOTES.md` is transient (the operator's answer (a))
+
+- **Action (non-commit):** [comment](https://github.com/KJ5HST/methodology/issues/100#issuecomment-7202532420). Step 3D
+  will replace the previous session's section, `HANDOFFS.md` stays the durable copy, and the seed's last line is
+  reworded to match. Asks rmsharp to withdraw #98's first commit and rebase the other two on `main`.
+
 ### 2026-11-26 · [ad hoc] Reply to rmsharp on #100, #95 and PR #96 (in progress)
 
 - **Action:** session S45 claimed on `main`, on the operator's "reply to him" (all three threads). The operator's

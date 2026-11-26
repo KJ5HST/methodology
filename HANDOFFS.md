@@ -10,8 +10,17 @@ This repository dogfoods its own methodology: every session records a durable, m
 ```handoff
 session: S45
 date: 2026-11-26
-status: pending
-active_task: Reply to rmsharp on issue #100 (the operator's answer to the SESSION_NOTES.md question: (a) transient), issue #95 (his offer to open the context-budget fix PR) and PR #96 (his 1.1.1 fix commit b4af329), on the operator's "reply to him". Drafts shown inline before posting. IN PROGRESS.
+status: complete
+self_score: 8
+predecessor_score: 8
+active_task: Reply to rmsharp on issue #100 (the operator's answer to the SESSION_NOTES.md question: (a) transient), issue #95 (his offer to open the context-budget fix PR) and PR #96 (his 1.1.1 fix commit b4af329), and close #93 under (a), on the operator's "reply to him" and "do it". COMPLETE: four comments posted and read back, #93 closed.
+what_was_done: Claim 3d3881f → drafts shown inline, approved with "do it" → threads checked for new activity (none) → posted #100 https://github.com/KJ5HST/methodology/issues/100#issuecomment-7202532420, #93 …#issuecomment-7202532780 then closed (completed, 2026-11-26T20:19:19Z), #95 …#issuecomment-7202533701, PR #96 https://github.com/KJ5HST/methodology/pull/96#issuecomment-7202534268; each read back from the API, identical apart from a trailing newline, no attribution lines → this close-out. The drafts rest on the internal triage (oversight S533), whose claims were re-derived before drafting. Predecessor S44 8/10: next step (b) said to run merge-tree against current main before judging #96, and that is what showed GitHub's conflict is the union-driver blind spot; it could not foresee #100/#101, opened from an adopter. Learnings: none for the framework.
+next_steps: (a) WAIT for rmsharp: the #95 PR (check it against the three changes), #98 rebased to its commits 2 and 3, and #96's description fix. (b) Review #96 at b4af329 before merging it locally; at that head starter-kit/SAFEGUARDS.md reads about 6,240 tokens against its 6,100 ceiling, so land #101 first (frees about 770 B) or cut. (c) The order the triage gives (/Users/terrell/code/docs/reviews/2026-11-26-methodology-issues-triage.md, internal): #101 removal (a ratchet loosening: needs the operator's plan-mode acceptance and --no-verify) → #102 review and local merge → split #100 into its sub-issues and close it → #97 fix (prototype patch in that review's triage-files/) → #95 PR → #98 → #96 → #99. (d) This close-out is local: main is 2 commits ahead of origin (3d3881f + this), unpushed until the operator says so.
+key_files: starter-kit/context_budget.py:436 (the existing `max` structure rule the #95 guard uses); :622 (an unmeasured row prints no size, the reason for `warn`); CHANGELOG.md:47 (this session's entries); HANDOFFS.md:10 (this receipt)
+gotchas: (1) The #96 reply's "clean with the union driver" is a merge-tree result against d50ce29; re-run `git merge-tree --write-tree` if main moves before the merge, and use `git --attr-source=<empty tree> merge-tree` to see GitHub's view. (2) The #95 guard (one `##`) assumes the #100 (a) 3D step, which is not written yet; it is #100's sub-issue 3. (3) A later --reverify on that adopter will still show 7 exit 1 on SESSION_NOTES shards; that is expected under (a), not a regression. (4) The internal triage names the adopter repo; the posted text does not, so keep it that way.
+runtime_smoke: n/a (posted comments and an issue close, read back from the API). Build-equivalent: quality_ratchet: 12/12 pass · 0 fail · 0 unmeasured · results b49e29a9e5ea · manifest 06181a10ec42 — run on a clean clone of d32c6c0 (S42); main has changed since only in CHANGELOG.md and HANDOFFS.md (git diff --stat d32c6c0 HEAD).
+changelog_ref: CHANGELOG.md "2026-11-26 · [ad hoc] S45 close-out — replies posted on #100, #93, #95 and PR #96; #93 closed"
+commit: 3d3881f (claim) + this commit (close-out)
 ```
 
 ```handoff
