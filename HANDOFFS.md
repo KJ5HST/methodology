@@ -8,6 +8,13 @@ This repository dogfoods its own methodology: every session records a durable, m
 ---
 
 ```handoff
+session: S45
+date: 2026-11-26
+status: pending
+active_task: Reply to rmsharp on issue #100 (the operator's answer to the SESSION_NOTES.md question: (a) transient), issue #95 (his offer to open the context-budget fix PR) and PR #96 (his 1.1.1 fix commit b4af329), on the operator's "reply to him". Drafts shown inline before posting. IN PROGRESS.
+```
+
+```handoff
 session: S44
 date: 2026-10-24
 status: complete

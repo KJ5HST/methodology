@@ -42,6 +42,13 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ---
 
+## 2026-11
+
+### 2026-11-26 · [ad hoc] Reply to rmsharp on #100, #95 and PR #96 (in progress)
+
+- **Action:** session S45 claimed on `main`, on the operator's "reply to him" (all three threads). The operator's
+  answer on #100 is (a): `SESSION_NOTES.md` is transient. Drafts are shown to the operator before anything is posted.
+
 ## 2026-10
 
 ### 2026-10-24 · [ad hoc] S44 close-out — merged branch feat/sync-manifest-at-ref deleted
