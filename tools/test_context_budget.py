@@ -1718,10 +1718,49 @@ class TestAFreshProjectPassesItsOwnBudget(unittest.TestCase):
     def test_fixture_the_seed_config_declares_the_rows_this_class_measures(self):
         notes, claude = self.rows["SESSION_NOTES.md"], self.rows["CLAUDE.md"]
         self.assertEqual(notes["max_line_bytes"], 280)
-        self.assertEqual([s["pattern"] for s in notes["structure"]],
-                         ["^## ACTIVE TASK", "^## "])
+        self.assertEqual([(s["pattern"], s.get("expect_min"), s.get("max"))
+                          for s in notes["structure"]], [("^## ACTIVE TASK", 1, 1)])
         self.assertEqual((claude["protected_fence"], claude["protected_min_bytes"]),
                          ("budget:protected", 800))
+
+    def test_the_seed_session_notes_passes_its_own_row(self):
+        r = self.measure_seed("SESSION_NOTES.md", self.rows["SESSION_NOTES.md"],
+                              "SESSION_NOTES.md")
+        self.assertEqual((r["status"], r["findings"]), ("ok", []))
+
+    def test_the_seed_template_is_a_placeholder_warning_never_over(self):
+        r = self.measure_seed("CLAUDE_TEMPLATE.md", self.rows["CLAUDE.md"], "CLAUDE.md")
+        self.assertEqual(r["status"], "warn")
+        self.assertEqual([f["kind"] for f in r["findings"]], ["placeholder"])
+
+    def test_the_placeholder_the_config_names_is_the_one_in_the_template(self):
+        """If the template's placeholder text is edited without the config key, the fresh
+        project goes back to exit 2 and nothing else says why."""
+        marker = self.rows["CLAUDE.md"]["protected_placeholder"]
+        tpl = (self.SEEDS / "CLAUDE_TEMPLATE.md").read_text(encoding="utf-8")
+        body = tpl.split("<!-- budget:protected -->", 1)[1].split("<!-- /budget:protected -->", 1)[0]
+        self.assertIn(marker, body)
+
+    def test_the_template_states_the_floor_the_config_declares(self):
+        """A purpose of one short paragraph fails the floor once the placeholder is replaced, so
+        the template says what the floor is; the number it names is the config's, not a copy."""
+        floor = self.rows["CLAUDE.md"]["protected_min_bytes"]
+        tpl = (self.SEEDS / "CLAUDE_TEMPLATE.md").read_text(encoding="utf-8")
+        purpose = tpl.split("## Purpose", 1)[1].split("\n---\n", 1)[0]
+        self.assertIn(f"{floor} bytes", purpose)
+
+    def test_the_seed_guard_is_one_active_task_heading_and_a_file_kept_to_the_runner_passes(self):
+        """The seed notes file has one `##` heading. The guard names it, so a file whose sessions
+        write `###` records under it passes, no heading is an instrument failure, and a second
+        ACTIVE TASK is over."""
+        notes = self.rows["SESSION_NOTES.md"]
+        seed = (self.SEEDS / "SESSION_NOTES.md").read_text(encoding="utf-8")
+        kept = seed + "\n### What Session 1 Did\nSomething.\n\n### What Session 2 Did\nSomething.\n"
+        self.assertEqual(self.measure_text(kept, notes)["status"], "ok")
+        r = self.measure_text(seed.replace("## ACTIVE TASK", "## NOW"), notes)
+        self.assertEqual(r["status"], "instrument-failed")
+        r = self.measure_text(seed + "\n## ACTIVE TASK\nAgain.\n", notes)
+        self.assertEqual(r["status"], "over")
 
     def test_the_line_cap_counts_bytes_not_characters(self):
         spec = {"max_line_bytes": 280}

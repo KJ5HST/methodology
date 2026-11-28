@@ -44,10 +44,8 @@
       "max_tokens": 25000,
       "max_line_bytes": 280,
       "structure": [
-        { "pattern": "^## ACTIVE TASK", "max": 1,
-          "why": "Phase 3D says UPDATE the active task. Sessions read that as ADD one; three had accumulated on the project this came from, at lines 7, 10005 and 10218." },
-        { "pattern": "^## ", "expect_min": 2,
-          "why": "if this matches nothing the file has been restructured and every other check here is silently measuring the wrong thing" }
+        { "pattern": "^## ACTIVE TASK", "expect_min": 1, "max": 1,
+          "why": "Phase 3D says UPDATE the active task. Sessions read that as ADD one; three had accumulated on the project this came from, at lines 7, 10005 and 10218. Matching none means the file has been restructured, and every other check here is silently measuring the wrong thing. Sessions write ### records under it, so a file kept to the runner has exactly one ## heading." }
       ],
       "_": "Phase 0 step 2 orders a read of this file. That instruction is only honest while the file is readable. Set max_lines from what your sessions ACTUALLY read, not from what feels tidy — on the source project the median session read 180 of 26,097 lines and the maximum ever was 334, so 400 sits just above the observed ceiling. The per-line cap exists because a line-count ceiling alone just produces longer lines."
     },

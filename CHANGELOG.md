@@ -45,6 +45,17 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 ## 2026-11
 
 ### 2026-11-27 · [issue #95] `context_budget.py` counts the line cap and the purpose floor in bytes, and a placeholder purpose is a warning
+### 2026-11-28 · [issue #95] The seed `SESSION_NOTES.md` and `CLAUDE_TEMPLATE.md` pass the seed `.context-budget.json`
+
+- **Action:** issue #95, findings 1 to 3, with the three changes the maintainer asked for on the issue; the test that holds them is the next
+  commit. The seed `SESSION_NOTES.md` wraps its 321-byte line 5 into three lines. The seed config's two structure checks on that file
+  (`^## ACTIVE TASK` at most once, `^## ` at least twice) become one, `^## ACTIVE TASK` with `expect_min` 1 and `max` 1: the seed has one `##`
+  heading, sessions write `###` records under it, so a file kept to the runner has one, and a restructured file that matches nothing still
+  fails as an instrument. The template's Purpose placeholder sits inside a `budget:protected` fence, and its comment states the 800-byte
+  floor that applies once the placeholder is replaced. Five unit tests (the three seed rows, the guard, the template's floor); unit suite
+  156 → 161; all five red on 1.3.1's seeds and config.
+
+### 2026-11-27 · [issue #95] `context_budget.py` counts the line cap and the purpose floor in bytes, and a placeholder purpose is a warning (`VERSION` 1.3.2)
 
 - **Action:** issue #95, finding 4 and the alternative under finding 3; the seeds that need them are the next commit. `measure_file`
   compared `len(l)` with `max_line_bytes` and `len(body.strip())` with `protected_min_bytes`, both counts of characters, and printed "B"
