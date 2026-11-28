@@ -45,6 +45,15 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 ## 2026-11
 
 ### 2026-11-27 · [issue #95] `context_budget.py` counts the line cap and the purpose floor in bytes, and a placeholder purpose is a warning
+### 2026-11-28 · [issue #95] `bin/tests.sh` holds a day-zero pass-control: a fresh sync with the template as `CLAUDE.md` starts with nothing over budget
+
+- **Action:** issue #95, the test it asks for. `bin/sync` into a new project (`--mode=commit --source=local`), the template copied to
+  `CLAUDE.md` as BOOTSTRAP.md tells the adopter, then `context_budget.py --status --json` read for the rows over and the finding kinds:
+  none over, and the placeholder warning the only finding (the exit is 1, because `LEARNINGS.md` does not exist and that row is
+  unmeasured). A paired control plants a 400-byte line in the seed `SESSION_NOTES.md` and expects the same probe to report `line_bytes`.
+  On 1.3.1's files the same route exits 2 with `instrument`, `line_bytes` and `protected` findings. `bin/tests.sh` passes 261 → 263.
+  No gate floor is raised in this pull request (other open pull requests edit those lines); they can move to 263 and 161 at the merge.
+
 ### 2026-11-28 · [issue #95] The seed `SESSION_NOTES.md` and `CLAUDE_TEMPLATE.md` pass the seed `.context-budget.json`
 
 - **Action:** issue #95, findings 1 to 3, with the three changes the maintainer asked for on the issue; the test that holds them is the next
