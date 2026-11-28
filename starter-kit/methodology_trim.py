@@ -52,7 +52,32 @@ import sys
 import tempfile
 from pathlib import Path
 
-TRIM_VERSION = "1.8.2"   # 1.8.2: issue #93, the maintainer's review of the pull request -- correctness
+TRIM_VERSION = "1.9.0"   # 1.9.0: issue #93, FRONTIER_FRONT_MATTER_UNCOMMITTED -- a third write-time warning, beside
+                         # FRONTIER_PENDING_STUB and FRONTIER_FINALIZE_UNCOMMITTED. The proof's L2 requires every
+                         # non-blank line of the parent's front matter to survive in the trim commit, while the
+                         # writer's own L2 compares the working tree before and after its run, so an edit above
+                         # the first record that is uncommitted when the trimmer runs is invisible to the writer
+                         # and ends the proof red ("L2 FRONT MATTER lost") if it lands in the trim commit, after
+                         # the writer printed L2_OK. The maintainer saw it with an ACTIVE TASK edit in a notes file;
+                         # the rule is general, so the guard is. It runs the proof's own test (whole-line
+                         # membership, blank lines skipped, a declared regenerated field's own value excused), so
+                         # an edit that only adds lines, a reorder and converted line endings are silent. Advisory,
+                         # exit 0, nothing refused. Minor, not patch: a new finding code.
+                         #
+                         # 1.8.3: issue #93, the maintainer's follow-ups on the merged pull request -- wording only,
+                         # patch not minor: no new finding code, and no exit code or verdict changes. (1) The
+                         # `--reverify` STUB_PATTERN substitution says which of two cases a shard is in: the ledger
+                         # table has NO ENTRY for the live basename (a project's own ledger), or its entry declares
+                         # no stub marker (CHANGELOG.md, on purpose); the old sentence said "declares none" for
+                         # both. (2) The PREFIX refusal says the proof "was written for a different layout", not
+                         # that its links were "rebased for a different depth": the adopter whose proofs carry
+                         # "../" moved its ledgers under methodology/. (3) Exit 3 is described as every no-verdict
+                         # case: the `unfinished` comment, the `--reverify` legend and FRAMEWORK_APPARATUS.md name
+                         # the unreadable working-tree file, the failed history walk and the unreachable repository
+                         # root as well as an unreadable ref or object, and say that a proof frozen before 1.8.1
+                         # exits 1 where git cannot read the commit or object.
+                         #
+                         # 1.8.2: issue #93, the maintainer's review of the pull request -- correctness
                          # fixes to what the tool writes and reads, patch not minor, no new finding code.
                          # (1) Exit 3 is for a ref or an object the clone CANNOT READ. A path that is
                          # absent from a commit (or a working tree) it CAN read is a FAIL at exit 1, as
@@ -1522,7 +1547,9 @@ def unfinished(why):
     # 1, which is this script's FAIL code, so a proof that had compared nothing read as a trim that
     # lost something. Exit 3 is "the proof did not finish": the code the shell head above uses when
     # it cannot reach the repository root, and the code `--reverify`'s legend gives this case. It
-    # is for a ref or an object this clone CANNOT READ, and for nothing else -- see `absent`.
+    # is for something the proof CANNOT READ -- a ref or an object this clone lacks, a working-tree
+    # file it cannot open, a history walk that fails, a repository root it cannot reach -- and for
+    # nothing else: a path merely absent from a commit it CAN read is a finding, see `absent`.
     sys.stderr.write("verify: %s -- the proof did not finish; this is not a verdict (exit 3)\n"
                      % why)
     sys.exit(3)
@@ -1965,8 +1992,9 @@ def lift_grammar(text):
     _lift_pattern("RECORD_START", out["start"])
     # PREFIX is a constant of the template, not a placeholder: the writer always puts a shard two
     # directories below the root, so today's template inverts links with REBASE_PREFIX. A proof
-    # written for another depth passes as written and cannot be re-derived here; reading it as a
-    # FAIL would be a verdict about neither, so it is refused, by name.
+    # written for another layout (a different depth, or ledgers moved under another directory) passes
+    # as written and cannot be re-derived here; reading it as a FAIL would be a verdict about
+    # neither, so it is refused, by name.
     prefix_line = _lift_line(text, "PREFIX")
     if prefix_line is None:
         raise ReverifyRefusal("REVERIFY_NOT_LIFTABLE",
@@ -1979,8 +2007,8 @@ def lift_grammar(text):
     if pm.group(1) != REBASE_PREFIX:
         raise ReverifyRefusal("REVERIFY_NOT_LIFTABLE",
                               'PREFIX is "%s" in the frozen proof; this tool\'s template writes "%s" (a shard two '
-                              "directories below the root): the shard's links were rebased for a different "
-                              "depth, so re-deriving it here would be a verdict about neither"
+                              "directories below the root): the proof was written for a different layout, "
+                              "so re-deriving it here would be a verdict about neither"
                               % (pm.group(1), REBASE_PREFIX))
     for key, field in (("REGEN_PATTERNS", "regen"), ("STUB_PATTERN", "stub")):
         line = _lift_line(text, key)
@@ -2057,12 +2085,18 @@ def reverify(arg, result):
                    "fields): re-derived with none.")
     if stub is None:
         stub = stub_pattern_for(g["live"])
+        live_name = Path(g["live"]).name
+        if stub:
+            how = ("supplied from this tool's ledger table by the live basename %s: %r"
+                   % (live_name, stub))
+        elif live_name in LEDGERS:
+            how = ("the ledger table's entry for %s declares no stub marker, so no stub finalize "
+                   "is recognised" % live_name)
+        else:
+            how = ("the ledger table has no entry for %s, so no stub finalize is recognised"
+                   % live_name)
         result.add("REVERIFY_SUBSTITUTED",
-                   "STUB_PATTERN is not in the frozen proof (it predates the stub label): %s"
-                   % ("supplied from this tool's ledger table by the live basename %s: %r"
-                      % (Path(g["live"]).name, stub) if stub else
-                      "the ledger table declares none for the live basename %s, so no stub finalize "
-                      "is recognised" % Path(g["live"]).name))
+                   "STUB_PATTERN is not in the frozen proof (it predates the stub label): %s" % how)
     script = render_verify(g["live"], g["shard"], g["kind"], g["start"], g["info"], g["footer"],
                            g["regen"], stub)
     try:
@@ -2239,6 +2273,69 @@ def check_stub_frontier(repo, path, spec, records, result):
             "land in one commit, the generated .verify.sh reads record 0 as EDITED and ends red "
             "(exit 4: named, but still a FAIL). %s: commit the finalize first, then trim. "
             "Advisory: nothing is refused." % (live_rel, TRIM_TIMING_RULE.capitalize()))
+
+
+# =============================================================================================
+# The third order: an uncommitted edit to the FRONT MATTER.
+#
+# The proof's L2 requires every non-blank line of the parent's front matter to survive verbatim in
+# the trim commit's (see `field_reversible` in VERIFY_TEMPLATE for the one exception), while this
+# run's own L2 (`assert_L2`) compares the working tree before and after the trim. So a front-matter
+# edit that is uncommitted when the trimmer runs is invisible here and fatal to the proof if it
+# lands in the trim commit: [L2_OK] at write time, "L2 FRONT MATTER lost N line(s)" afterwards. An
+# ACTIVE TASK edit in a notes file's front matter is how it was seen; the proof's rule is general, so
+# the guard is too.
+#
+# ADVISORY like the two above. It runs the proof's own test, no stronger: a non-blank line HEAD's
+# front matter holds that the working tree's does not (whole-line membership, so a reorder is
+# silent), excused only where the proof excuses it, a declared regenerated field's own value. An
+# edit that only ADDS lines is silent because the proof lets front matter gain lines. It is silent
+# when HEAD holds no version to compare, as the finalize check is. What it cannot see: an edit
+# committed together with an earlier trim, and a trim made by hand.
+# =============================================================================================
+
+TRIM_FRONT_MATTER_RULE = "give the trim a commit of its own, never in the same commit that edits the front matter"
+
+
+def _regenerated_partner(line, spec, now_lines):
+    """True when `line` differs from a line of `now_lines` only inside a declared regenerated
+    field's value: the proof's `field_reversible`, so the two cannot disagree about the count."""
+    for _name, rx, _fn in spec.regenerated:
+        m = rx.search(line)
+        if not m:
+            continue
+        residue = line[:m.start()] + line[m.end():]
+        for nl in now_lines:
+            nm = rx.search(nl)
+            if (nm and nm.group(1) == m.group(1) and nm.group(3) == m.group(3)
+                    and nl[:nm.start()] + nl[nm.end():] == residue):
+                return True
+    return False
+
+
+def check_front_matter_frontier(repo, path, spec, zones, result):
+    live_rel = path.relative_to(repo).as_posix()
+    head = git_bytes(repo, "show", "HEAD:%s" % live_rel)
+    if head is None:
+        return                      # no committed version to compare: nothing can be lost
+    hz = classify_zones(head.decode("utf-8", "replace"), spec, Result(path))
+    if hz is None:
+        return
+    # splitlines() folds \r\n, so a checkout that converts line endings does not read as an edit.
+    now = set(zones.front.splitlines())
+    lost = [ln for ln in hz.front.splitlines()
+            if ln.strip() and ln not in now and not _regenerated_partner(ln, spec, now)]
+    if lost:
+        result.add(
+            "FRONTIER_FRONT_MATTER_UNCOMMITTED",
+            "the front matter of %s has %d line(s) that HEAD holds and the working tree no longer "
+            "does (first: %r): an uncommitted edit above the first record. If that edit and this "
+            "trim land in one commit, the generated .verify.sh reads those lines as LOST from the "
+            "front matter and ends red (\"L2 FRONT MATTER lost\", exit 1) although this tool's own "
+            "L2 reports [L2_OK]: the writer compares the working tree before and after the trim, "
+            "the proof compares the trim commit with its parent. %s. Commit the front-matter edit "
+            "first, then trim. Advisory: nothing is refused."
+            % (live_rel, len(lost), lost[0][:70], TRIM_FRONT_MATTER_RULE.capitalize()))
 
 
 # =============================================================================================
@@ -2477,6 +2574,7 @@ def evaluate(path, opts, result):
         return result
 
     check_stub_frontier(repo, path, spec, records, result)
+    check_front_matter_frontier(repo, path, spec, zones, result)
 
     dates = [spec.date_of_record(r) for r in archived]
     dates = [d for d in dates if d]
@@ -2715,7 +2813,9 @@ def main(argv=None):
                    help="re-derive a frozen shard's proof under THIS tool's template and print the "
                         "verdict. Read-only: writes nothing. Takes the shard (or its .verify.sh) "
                         "and no other mode flag. Exit is the proof's own (0 holds, 1 a FAIL, 4 a "
-                        "recognised stub finalize), or 3 when the shard cannot be re-derived.")
+                        "recognised stub finalize), or 3 when no verdict was reached: the shard cannot "
+                        "be re-derived, or the proof could not read what it needs (a commit or "
+                        "object, a file, the history, the repository root).")
     p.add_argument("--today", help=argparse.SUPPRESS)   # test seam: deterministic dates
     p.add_argument("--version", action="version", version="methodology_trim.py v" + TRIM_VERSION)
     opts = p.parse_args(argv)

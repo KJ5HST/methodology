@@ -161,6 +161,46 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
   documentation entry above. Gate run at the tagged commit: 261 passed / 0 failed; ratchet 12/12. The tag stays at
   `f34769f` when those notes merge: a moved tag does not reach clones that already hold it. The release:
   [`CLAUDE.md` §Versioning](CLAUDE.md#versioning) v4.2.
+### 2026-10-26 · [issue #93] A third write-time warning: an uncommitted edit to a ledger's front matter (`TRIM_VERSION` 1.9.0)
+
+- **Action:** the maintainer's answer on #94 (b) was to put the front-matter warning in the second pull request; his review had
+  observed that an `ACTIVE TASK` edit in the trim commit fails L2 after the trimmer printed `L2_OK`. The cause: the proof's L2
+  requires every non-blank line of the parent's front matter to survive verbatim in the trim commit (a declared regenerated
+  field's own value excepted), while the writer's `assert_L2` compares the working tree before and after its own run, so an edit
+  above the first record that is uncommitted at write time is invisible to the writer and lost to the proof.
+  `starter-kit/methodology_trim.py` gains `check_front_matter_frontier`, called beside `check_stub_frontier`: it runs the proof's
+  test at write time against HEAD's copy and, when lines are lost, adds `FRONTIER_FRONT_MATTER_UNCOMMITTED` (advisory, exit 0,
+  nothing refused). The finding gives the count, quotes the first lost line, says the proof will end red ("L2 FRONT MATTER lost")
+  although the writer reports `[L2_OK]`, and gives the way out: commit the front-matter edit first, then trim in a commit of its
+  own. It is silent where the proof is: an edit that only adds lines, blank lines, a reorder (whole-line membership), a declared
+  regenerated field's value alone (the `holds **N**` count), converted line endings, a HEAD that holds no version of the ledger
+  and a HEAD the grammar cannot classify. `FRAMEWORK_APPARATUS.md`'s timing-rule paragraph names the third warning.
+  `tools/test_methodology_trim.py`: `TestWriteTimeGuardForAFrontMatterEdit`, 18 tests, and one test that pins the rule's words
+  between the writer and the document. The consequence the finding names is measured, not assumed: the write reports `[L2_OK]`
+  and the committed trim's proof then exits 1 with `L2 FRONT MATTER lost 1 line(s)`, while the advised order exits 0. Mutation
+  round on the new function: 12 mutants, 11 killed; the survivor ignores the regenerated pattern's prefix group, which is literal
+  text in every declared pattern, so it cannot differ between two lines that matched the same pattern (equivalent). 251 tests (2
+  skipped), up from 232; the `trimmer-unit-tests` gate 232 → 251, a tightening. A minor release: a new finding code. Not done
+  here: an edit that was committed together with an earlier trim, and a trim made by hand, are not seen.
+
+### 2026-10-26 · [issue #93] The maintainer's three follow-ups on the merged pull request: two messages and three exit-3 statements say what is true (`TRIM_VERSION` 1.8.3)
+
+- **Action:** after merging #94 the maintainer listed three small follow-ups "for that PR or a separate one"; they go in this
+  pull request. (1) `--reverify`, re-deriving a proof written before the stub label, said "the ledger table declares none for the
+  live basename" for a file the table has no entry for at all; it now says "has no entry for <file>" for that case and "the ledger
+  table's entry for <file> declares no stub marker" for `CHANGELOG.md`, whose entry declares none on purpose. (2) The `PREFIX`
+  refusal's reason read "rebased for a different depth", which does not fit an adopter whose ledgers moved to `methodology/`
+  (`LIVE=methodology/CHANGELOG.md`); it now reads "the proof was written for a different layout". (3) Three statements of what exit
+  3 means were incomplete: the `unfinished` comment in `starter-kit/methodology_trim.py` ("and for nothing else"), the `--reverify`
+  legend (3 only for a shard that cannot be re-derived) and `FRAMEWORK_APPARATUS.md` §The shard convention. They now name an
+  unreadable working-tree file, a failed history walk and an unreachable repository root as well as an unreadable ref or object,
+  and the document says that a proof written before 1.8.1 is frozen and exits 1 where git cannot read the commit or object
+  (measured by running a proof written by each trimmer in a depth-1 clone: 1.8.0 exits 1, 1.8.1 and this version exit 3).
+  `tools/test_methodology_trim.py`: five tests, each red against the old wording first (two for the substitution, one for the
+  `PREFIX` refusal, one for the legend, one pinning the two `FRAMEWORK_APPARATUS.md` sentences); 232 tests (2 skipped), up from
+  227; the `trimmer-unit-tests` gate 227 → 232, a tightening. A patch: wording only, so no exit code, finding code or verdict
+  changes. The front-matter warning the maintainer asked to have in this pull request is the next commit.
+
 ### 2026-10-19 · [issue #93] A failed history walk is "the proof did not finish", not a pass; found while testing, not in the review (`TRIM_VERSION` 1.8.2)
 
 - **Action:** not one of the maintainer's nine points; found while writing the tests for the first. The proof finds the trim
