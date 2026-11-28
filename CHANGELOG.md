@@ -42,6 +42,19 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ---
 
+## 2026-11
+
+### 2026-11-27 · [issue #95] `context_budget.py` counts the line cap and the purpose floor in bytes, and a placeholder purpose is a warning
+
+- **Action:** issue #95, finding 4 and the alternative under finding 3; the seeds that need them are the next commit. `measure_file`
+  compared `len(l)` with `max_line_bytes` and `len(body.strip())` with `protected_min_bytes`, both counts of characters, and printed "B"
+  after both. Both now count `len(x.encode())`. A byte count is never smaller than a character count, so the purpose floor can only move
+  from refused to passing, the line cap only from passing to refused, and neither moves on an ASCII file. A fenced block that still holds the
+  text named by the new config key `protected_placeholder` is a `warn` row (finding kind `placeholder`, remedy "Write your purpose"): it keeps
+  its size in the table and the floor is not applied to it. A config without the key is judged exactly as before; the seed config names
+  `<project-name>`, which the template's placeholder contains. 8 tests, 4 of them red on 1.3.1 and 4 controls; unit suite 148 → 156.
+  `VERSION` stays 1.3.1 and no gate floor is raised here: other open pull requests edit those lines.
+
 ## 2026-10
 
 ### 2026-10-24 · [ad hoc] S44 close-out — merged branch feat/sync-manifest-at-ref deleted
