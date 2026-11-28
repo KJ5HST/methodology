@@ -42,6 +42,39 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ---
 
+## 2026-11
+
+### 2026-11-27 · [issue #95] `context_budget.py` counts the line cap and the purpose floor in bytes, and a placeholder purpose is a warning
+### 2026-11-28 · [issue #95] `bin/tests.sh` holds a day-zero pass-control: a fresh sync with the template as `CLAUDE.md` starts with nothing over budget
+
+- **Action:** issue #95, the test it asks for. `bin/sync` into a new project (`--mode=commit --source=local`), the template copied to
+  `CLAUDE.md` as BOOTSTRAP.md tells the adopter, then `context_budget.py --status --json` read for the rows over and the finding kinds:
+  none over, and the placeholder warning the only finding (the exit is 1, because `LEARNINGS.md` does not exist and that row is
+  unmeasured). A paired control plants a 400-byte line in the seed `SESSION_NOTES.md` and expects the same probe to report `line_bytes`.
+  On 1.3.1's files the same route exits 2 with `instrument`, `line_bytes` and `protected` findings. `bin/tests.sh` passes 261 → 263.
+  No gate floor is raised in this pull request (other open pull requests edit those lines); they can move to 263 and 161 at the merge.
+
+### 2026-11-28 · [issue #95] The seed `SESSION_NOTES.md` and `CLAUDE_TEMPLATE.md` pass the seed `.context-budget.json`
+
+- **Action:** issue #95, findings 1 to 3, with the three changes the maintainer asked for on the issue; the test that holds them is the next
+  commit. The seed `SESSION_NOTES.md` wraps its 321-byte line 5 into three lines. The seed config's two structure checks on that file
+  (`^## ACTIVE TASK` at most once, `^## ` at least twice) become one, `^## ACTIVE TASK` with `expect_min` 1 and `max` 1: the seed has one `##`
+  heading, sessions write `###` records under it, so a file kept to the runner has one, and a restructured file that matches nothing still
+  fails as an instrument. The template's Purpose placeholder sits inside a `budget:protected` fence, and its comment states the 800-byte
+  floor that applies once the placeholder is replaced. Five unit tests (the three seed rows, the guard, the template's floor); unit suite
+  156 → 161; all five red on 1.3.1's seeds and config.
+
+### 2026-11-27 · [issue #95] `context_budget.py` counts the line cap and the purpose floor in bytes, and a placeholder purpose is a warning (`VERSION` 1.3.2)
+
+- **Action:** issue #95, finding 4 and the alternative under finding 3; the seeds that need them are the next commit. `measure_file`
+  compared `len(l)` with `max_line_bytes` and `len(body.strip())` with `protected_min_bytes`, both counts of characters, and printed "B"
+  after both. Both now count `len(x.encode())`. A byte count is never smaller than a character count, so the purpose floor can only move
+  from refused to passing, the line cap only from passing to refused, and neither moves on an ASCII file. A fenced block that still holds the
+  text named by the new config key `protected_placeholder` is a `warn` row (finding kind `placeholder`, remedy "Write your purpose"): it keeps
+  its size in the table and the floor is not applied to it. A config without the key is judged exactly as before; the seed config names
+  `<project-name>`, which the template's placeholder contains. 8 tests, 4 of them red on 1.3.1 and 4 controls; unit suite 148 → 156.
+  `VERSION` stays 1.3.1 and no gate floor is raised here: other open pull requests edit those lines.
+
 ## 2026-10
 
 ### 2026-10-24 · [ad hoc] S44 close-out — merged branch feat/sync-manifest-at-ref deleted
