@@ -236,7 +236,7 @@ Capture, wherever it lands:
 
 ### 3D: Write Handoff Notes
 
-Update `SESSION_NOTES.md`. **You will be judged on this.** The next session will score your handoff in their Phase 3A, just as you scored your predecessor's. Write notes that would earn a 9 or 10.
+Update `SESSION_NOTES.md`: replace the previous session's section with yours, keeping the ACTIVE TASK block. **You will be judged on this.** The next session will score your handoff in their Phase 3A, just as you scored your predecessor's. Write notes that would earn a 9 or 10.
 
 **Write to files FIRST, then summarize verbally.** A verbal summary that isn't written down is worthless — the next session can't read the conversation.
 
@@ -253,7 +253,7 @@ A handoff that doesn't include ALL of the following is a protocol violation. "Pi
 | 5 | **Gotchas** the next session should watch for | (none) | "Token refresh has a 5s race window — see SessionManager.java:267" |
 | 6 | **Self-assessment score** written to file | (verbal only) | Written to SESSION_NOTES.md with +/- breakdown |
 
-**A handoff missing items 1-5 will score ≤4/10 by the next session.** This directly causes the next session to waste time on discovery that should have been documented.
+**A handoff missing items 1-5 will score ≤4/10 by the next session.**
 
 **Requirements 3 and 5 will contain forward-looking claims — derive them or label them a guess.** "What's next" and "Gotchas" describe a state that does not exist yet: which files the next session will touch, what a merge will conflict in, how long something should take. No file confirms a prediction, so re-reading cannot check one — the countermeasure the other requirements rely on does not reach these two (Learning #13). A wrong prediction is worse than none: it licenses your successor to move *quickly* rather than *carefully*. Where the answer is computable, compute it — for a merge, `git merge-tree --write-tree --name-only <ours> <theirs>` lists the conflicting paths without touching a working tree. Where it is not, say plainly that it is an estimate. This adds no requirement; it constrains how two of the six are written.
 
