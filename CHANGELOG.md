@@ -44,6 +44,13 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ## 2026-12
 
+### 2026-12-12 · [ad hoc] Merge of PR #104 — step 3D replaces the previous session's section of `SESSION_NOTES.md` (refs issue #100)
+
+- **Action:** S46. This merge takes rmsharp's `issue100-piece11` (head `f9af858`, 2 files) locally, `--no-ff`; the
+  branch carries no ledger entry, so this is its record. It writes the operator's answer (a) on #100 into the
+  runner's Phase 3D and the seed's last line: `SESSION_NOTES.md` is transient, and `HANDOFFS.md` is the durable copy
+  (a session's 3A evaluation goes with its section; `predecessor_score` keeps it). The runner gains 17 B of headroom.
+
 ### 2026-12-12 · [ad hoc] Merge of PR #102 — warn when a checkout is behind its newest release, and three smaller fixes (refs issue #100)
 
 - **Action:** S46. This merge takes rmsharp's `issue100-batch-a` (head `c93f1fe`, 8 files) locally, `--no-ff`; the

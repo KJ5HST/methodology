@@ -24,4 +24,4 @@ The user rates every session's handoff. Your handoff will be scored on:
 
 ---
 
-*Session history accumulates below this line. Newest session at the top.*
+*Each session's section goes below this line, newest first. Phase 3D replaces the previous session's section with yours; `HANDOFFS.md` is the durable copy.*
