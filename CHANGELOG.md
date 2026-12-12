@@ -44,6 +44,41 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ## 2026-12
 
+### 2026-12-12 · [ad hoc] S46 close-out — five PRs merged, #101 and #95 closed, #99 sent back, #97 left for rmsharp's fix
+
+- **Action:** S46's receipt completed in `HANDOFFS.md`. The reviewers' findings are kept in an internal review in the
+  oversight directory. Found and not filed, since this session created nothing new: `LEDGER_MONTH_BOUNDARY`'s advice
+  turns the proof red; `bin/check-ledger` misses a heading with no body, a duplicate month heading and a misplaced
+  merged block; the unit-test gates read `Ran N tests`, so a suite with failures passes; #103 needs a release note.
+
+### 2026-12-12 · [ad hoc] Comments posted: #102, #104, #103, #98, #96 (landing notes), #101 (closing), #100 (status), #99 (changes)
+
+- **Action (non-commit):** each read back from the API, identical to the approved text apart from a trailing newline,
+  with no attribution lines. [#99](https://github.com/KJ5HST/methodology/pull/99#issuecomment-7660695721): the operator's answers (yes to the
+  directory, all dashboard changes, the optional commits, one ledger entry) and five fixes before it can land: the
+  bash 3.2 heredoc at `bin/tests.sh:1669`, the Python 3.9 crash in `check-layout-literals`, the 3.9 dashboard test,
+  `--reverify` on migrated shards, and `close_out_report.py`'s three root-path sites.
+  [#100](https://github.com/KJ5HST/methodology/issues/100#issuecomment-7660694197) stays open for F2, F3, F5's hook recipe, F6's warnings, SP2, SP3.
+  The others: [#101](https://github.com/KJ5HST/methodology/issues/101#issuecomment-7660693695), [#102](https://github.com/KJ5HST/methodology/pull/102#issuecomment-7660694453),
+  [#104](https://github.com/KJ5HST/methodology/pull/104#issuecomment-7660694733), [#103](https://github.com/KJ5HST/methodology/pull/103#issuecomment-7660694986),
+  [#98](https://github.com/KJ5HST/methodology/pull/98#issuecomment-7660695228), [#96](https://github.com/KJ5HST/methodology/pull/96#issuecomment-7660695475).
+
+### 2026-12-12 · [issue #97] Not landed: rmsharp's fork fix is the one to take
+
+- **Action (non-commit):** S46 landed the triage's prototype locally as trimmer 1.10.0, then found rmsharp's own fix
+  on his fork's `main` (`9c335f03`, 1.9.1, 2026-12-07). It also exits 3 in a shallow clone and sets
+  `log.follow=false`, and his fork uses 1.10.0 for another change. On the operator's choice the prototype was dropped
+  before the push: `main` reset to the #98 merge, #96 re-merged (`7d132ee`), the trimmer floor set to 280 (`85b8d40`).
+  None of it reached origin. [Comment](https://github.com/KJ5HST/methodology/issues/97#issuecomment-7660693952) asks him to send `9c335f03` as a
+  pull request numbered after 1.9.0; #97 stays open.
+
+### 2026-12-12 · [ad hoc] Pushed `main` `d50ce29..85b8d40`; GitHub reads #96, #98, #102, #103 and #104 merged
+
+- **Action (non-commit):** S46, on the operator's "push it and post the comments". The push closed #101 (its commit
+  says "closes #101") and #95 (#103 says "Fixes #95"). Every PR head was re-read unchanged first. Gates on a clean
+  clone of `85b8d40`: `quality_ratchet: 12/12 pass · 0 fail · 0 unmeasured · results fb25d2187d31 · manifest
+  72428f7c2188`.
+
 ### 2026-12-12 · [ad hoc] Ratchet: three floors raised to what the merged tree measures
 
 - **Action:** S46, after PRs #102, #103, #104, #98 and #96. `tests-sh-passed` 262 → 264,
