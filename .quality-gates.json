@@ -78,13 +78,6 @@
       "why": "exit code: CHANGELOG.md and its archive shards are structurally sound — one source tag per entry, no duplicate heading, no orphaned text, no conflict marker. union merges never ask, so this reads the result (parallel-sessions plan, Phase 1)"
     },
     {
-      "name": "commit-msg-selftest",
-      "direction": "max",
-      "threshold": 0,
-      "command": ".githooks/commit-msg --selftest",
-      "why": "exit code: the disclosure gate's own checks"
-    },
-    {
       "name": "pre-commit-selftest",
       "direction": "max",
       "threshold": 0,

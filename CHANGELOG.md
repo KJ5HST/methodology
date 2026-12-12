@@ -44,6 +44,18 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ## 2026-12
 
+### 2026-12-12 · [issue #101] Remove the disclosure gate — `.githooks/commit-msg`, SAFEGUARDS §Disclosure Hook, the `commit-msg-selftest` gate
+
+- **Change:** deletes `.githooks/commit-msg` (canonical-only), the "Disclosure Hook" section of
+  `starter-kit/SAFEGUARDS.md` (distributed: adopters lose it on their next `bin/sync`; −769 B), and the
+  `commit-msg-selftest` gate in `.quality-gates.json` (12 → 11 declared gates). No live mention is left stale.
+- **Loosening, on the record:** removing a declared gate is a loosening. The operator approved it in plan mode in
+  S46 (2026-12-12); committed with `--no-verify` because `quality_ratchet.py --precommit` refuses it
+  (SAFEGUARDS.md, Blast Radius Limits). Issue #101 is the public record:
+  https://github.com/KJ5HST/methodology/issues/101.
+- **Why:** a `Co-Authored-By` trailer is credit, not disclosure, and the synced rule outranked adopters who forbid
+  AI attribution. Disclosure, where a project wants it, is that project's own policy.
+
 ### 2026-12-12 · [ad hoc] Cleanup: land the six open PRs and settle the four open issues (in progress)
 
 - **Action:** session S46 claimed on `main`, on the operator's "clean all this up … land it all": PRs #96, #98, #99,

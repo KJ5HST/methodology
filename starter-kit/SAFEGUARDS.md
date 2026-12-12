@@ -181,10 +181,6 @@ The `HANDOFFS.md` receipt and Phase 0 reconcile catch a skipped close-out report
 - **Soft-remind, not hard-block** by default — surface the incomplete receipt and let the agent finish it, rather than refusing to stop (which risks a livelock).
 - See [`BOOTSTRAP.md`](BOOTSTRAP.md) Step 10.
 
-### Disclosure Hook (failure mode #16 — the agent never takes credit)
-
-The human authors and owns every commit. When an AI agent drove it, the message says so — a `Co-Authored-By: <agent name> <agent email>` trailer — so no reader is misled about how the work was produced: **disclosure, never credit.** The canonical [`.githooks/commit-msg`](https://github.com/KJ5HST/methodology/blob/main/.githooks/commit-msg) refuses an undisclosed commit **only when an agent harness is detectable** (`AI_AGENT`, `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`; `METHODOLOGY_REQUIRE_COAUTHOR=1` forces it, `=0` disables), so a human committing by hand is never asked. Canonical-only, like the ledger hook: copy it if you want it; `--selftest` checks it; `--no-verify` bypasses once.
-
 ---
 
 ## What the User Should Do
