@@ -44,6 +44,12 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ## 2026-12
 
+### 2026-12-12 · [ad hoc] Ratchet: three floors raised to what the merged tree measures
+
+- **Action:** S46, after PRs #102, #103, #104, #98 and #96. `tests-sh-passed` 262 → 264,
+  `context-budget-unit-tests` 148 → 190, `trimmer-unit-tests` 251 → 280; tightenings only. The other gates already
+  sit at their measured values (dashboard 229, ratchet 45, close-out 89).
+
 ### 2026-12-12 · [ad hoc] Merge of PR #96 — `close_out_report.py`: print and lint the Phase 3G close-out report (canonical-only)
 
 - **Action:** S46. This merge takes rmsharp's `feat/close-out-report-tool` (head `b4af329`, 9 files, 3 commits)
