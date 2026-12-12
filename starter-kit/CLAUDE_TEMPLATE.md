@@ -19,9 +19,11 @@ Read and follow `SESSION_RUNNER.md` step by step. It is your operating procedure
 
 ## Purpose
 
-<!-- Customize: one-paragraph description of what this project is and what it's for. -->
+<!-- Customize: one-paragraph description of what this project is and what it's for. Keep it between the markers below. Once the placeholder is replaced, that text must be at least 800 bytes (about 130 words of English): the seed .context-budget.json sets protected_min_bytes to 800, and a shorter purpose is reported as emptied (exit 2). -->
 
+<!-- budget:protected -->
 This is the `<project-name>` project. It does `<what>`. The primary deliverable is `<what>`.
+<!-- /budget:protected -->
 
 ---
 
