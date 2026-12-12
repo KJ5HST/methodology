@@ -44,6 +44,17 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ## 2026-12
 
+### 2026-12-12 · [ad hoc] Merge of PR #96 — `close_out_report.py`: print and lint the Phase 3G close-out report (canonical-only)
+
+- **Action:** S46. This merge takes rmsharp's `feat/close-out-report-tool` (head `b4af329`, 9 files, 3 commits)
+  locally, `--no-ff`, after the #101 removal, which keeps `starter-kit/SAFEGUARDS.md` under its ceiling with the
+  new bullet in. Its base (`f34769f`) put its three entries under a second `## 2026-11` and `## 2026-10` far down
+  the file; they are moved, as one block in branch order, to the end of this ledger's `## 2026-11` section. Adds the
+  `close-out-report-unit-tests` gate (min 89): 12 declared gates. Reviewed in a scratch clone: no false positive on
+  receipts S37–S45, writes only under `.git/`. Nits for a follow-up: the stamp counts commits ahead of upstream, so
+  a push after the report asks for the same report again; R4 accepts a score anywhere in the text; the predecessor
+  label comes from file position; two comments call the tool distributed.
+
 ### 2026-12-12 · [issue #93] Merge of PR #98 — trimmer 1.9.0: warn of an uncommitted front-matter edit; two messages and the exit-3 text reworded
 
 - **Action:** S46. This merge takes rmsharp's `feat/trim-session-notes-ledger-issue93` (head `63f8cf2`, 5 files, 2
@@ -165,6 +176,47 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
   its size in the table and the floor is not applied to it. A config without the key is judged exactly as before; the seed config names
   `<project-name>`, which the template's placeholder contains. 8 tests, 4 of them red on 1.3.1 and 4 controls; unit suite 148 → 156.
   `VERSION` stays 1.3.1 and no gate floor is raised here: other open pull requests edit those lines.
+
+### 2026-11-07 · [ad hoc] `close_out_report.py` 1.1.1: read the shipped `HANDOFFS.md` seed the way `bin/check-handoff` does, and excuse Session 1 from a predecessor score
+
+- **Action:** fixes two defects that any project whose `HANDOFFS.md` came from `starter-kit/HANDOFFS.md` hits, and adds 21
+  tests (68 → 89). (1) The receipt scanner was one flat regex, so the four-backtick example in the seed's Format section
+  counted as the newest receipt: the report command refused (`newest receipt (S<N>) is <pending | complete>`) however
+  complete the real newest receipt was, and `--hook` allowed every Stop without saying so. `parse_receipts` now follows
+  `bin/check-handoff`'s block rule: a fenced region opened by anything but a `handoff` fence is skipped whole, to a bare
+  closer at least as long as its opener; a receipt closes at the first bare run of three or more backticks, and one never
+  closed runs to the end. Windows line endings and a trailing blank on the opener now parse too, and a ledger with no
+  receipt at all no longer raises in the hook. (2) The seed tells Session 1 to leave `predecessor_score` out, and the tool
+  refused a newest receipt without one; Session 1 now prints `n/a, first session` and the lint accepts that line. Only an
+  S1 receipt whose key is absent or blank is excused. **Tests:** the tool and the hook run on the real seed and on
+  Session 1; `ParityWithCheckHandoff` fails on the first ledger where the tool and `bin/check-handoff` disagree about what
+  the receipts are, because the scanner is written twice (the checker is canonical-only, the tool is copied); three new
+  hook mutants each break one decision and must turn a named row red. Gate `close-out-report-unit-tests` raised 68 → 89;
+  `tests-sh-passed` is unchanged, since `bin/tests.sh` counts the suite as one pass.
+
+### 2026-10-20 · [ad hoc] Phase 3G close-out report tool: where adopters find it (layer 2 of 2)
+
+- **Action:** points adopters at the tool. `starter-kit/SAFEGUARDS.md` §Close-Out Completeness Hook gains one bullet
+  (+544 B): the tool is canonical-only, copy it to the project root; what `--check` and `--hook` do. `starter-kit/BOOTSTRAP.md`
+  Step 10 gains the Claude Code settings snippet (`.claude/settings.local.json`, untracked), checked to parse as JSON.
+  `README.md`'s tree and `CLAUDE.md`'s tables list the tool and its tests. **Deliberately not done:** no
+  `bin/_manifest.py` row, so `bin/sync` does not deliver it. A row fails five checks in `tools/test_methodology_dashboard.py`
+  (the dashboard keeps three cross-references to the manifest), so distributing the tool is a separate, larger change;
+  `SESSION_RUNNER.md` is untouched.
+
+### 2026-10-20 · [ad hoc] Phase 3G close-out report tool: `starter-kit/close_out_report.py`, its tests and its gate (layer 1 of 2)
+
+- **Action:** adds the tool that prints and lints the close-out report `starter-kit/SESSION_RUNNER.md` §3G asks for, so a
+  session no longer hand-formats it. `python3 close_out_report.py --deliverable … --outcome … --well … --badly …
+  --predecessor … --next …` renders the report from the newest `HANDOFFS.md` receipt and from git (session, date, both
+  scores, HEAD, uncommitted count, the gate-run citation); `--check FILE` lints a message against seven shape rules;
+  `--hook` is an optional Claude Code Stop / SessionStart hook that asks a session to print the generated report when its
+  final message is not one (it only ever adds a message: every uncertainty resolves to allow, an internal error exits 0).
+  Python 3 standard library only. 68 tests in `tools/test_close_out_report.py`, including a property test that renders and
+  lints a report for every complete receipt this repository keeps (38 today) and, for the hook, a table of decisions
+  plus mutants that each break one decision and must turn a named row red. Wired into `bin/tests.sh`; gate
+  `close-out-report-unit-tests` (min 68) added and `tests-sh-passed` raised 261 → 262, measured on the tree.
+  Canonical-only: adopters copy it, as with `bin/check-handoff`; the document pointers are layer 2.
 
 ## 2026-10
 
