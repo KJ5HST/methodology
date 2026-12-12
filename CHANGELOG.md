@@ -42,6 +42,14 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ---
 
+## 2026-12
+
+### 2026-12-12 · [ad hoc] Cleanup: land the six open PRs and settle the four open issues (in progress)
+
+- **Action:** session S46 claimed on `main`, on the operator's "clean all this up … land it all": PRs #96, #98, #99,
+  #102, #103, #104 and issues #95, #97, #100, #101. One cleanup session, nothing new created. Read-only review agents
+  first, then local merges in order, one writer. Each item's comments, closes and push go to the operator as one batch.
+
 ## 2026-11
 
 ### 2026-11-26 · [ad hoc] S45 close-out — replies posted on #100, #93, #95 and PR #96; #93 closed

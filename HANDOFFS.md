@@ -8,6 +8,13 @@ This repository dogfoods its own methodology: every session records a durable, m
 ---
 
 ```handoff
+session: S46
+date: 2026-12-12
+status: pending
+active_task: Cleanup session on the operator's "clean all this up … land it all": land PRs #96, #98, #99, #102, #103, #104 and settle issues #95, #97, #100, #101, with read-only review agents first and local merges one at a time; each item's GitHub text and push approved as one batch. IN PROGRESS.
+```
+
+```handoff
 session: S45
 date: 2026-11-26
 status: complete
