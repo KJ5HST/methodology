@@ -44,6 +44,17 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ## 2026-12
 
+### 2026-12-12 · [ad hoc] Merge of PR #102 — warn when a checkout is behind its newest release, and three smaller fixes (refs issue #100)
+
+- **Action:** S46. This merge takes rmsharp's `issue100-batch-a` (head `c93f1fe`, 8 files) locally, `--no-ff`; the
+  branch carries no ledger entry, so this is its record. It covers #100's F1 (`bin/status` and
+  `context_budget.py --remote` compare the checkout with the newest release tag, bounded at 10 s, writing nothing
+  and leaving the exit code alone), F5's sentence (a new task after STOP is a new session), F6's trimmer part (a
+  gitignored ledger is refused with `LEDGER_NOT_IN_GIT`) and SP1 (a trim keeps the ledger's permission bits).
+  Reviewed in a scratch clone: each fix fails on main and passes here. Nits for a follow-up: the "could not read
+  origin" reason quotes git's last stderr line, and `check_remote` assumes a synced file sits one folder below
+  the checkout root.
+
 ### 2026-12-12 · [issue #101] Remove the disclosure gate — `.githooks/commit-msg`, SAFEGUARDS §Disclosure Hook, the `commit-msg-selftest` gate
 
 - **Change:** deletes `.githooks/commit-msg` (canonical-only), the "Disclosure Hook" section of
