@@ -5070,7 +5070,7 @@ GOLD_SHARD = '# CHANGELOG.md — archive: 2026-01-01 → 2026-01-01\n\nRetired r
 GOLD_POINTER = '**Archived 1 record(s), 2026-01-01 → 2026-01-01** into [`docs/archive/CHANGELOG-through-2026-01-01.md`](docs/archive/CHANGELOG-through-2026-01-01.md) — same format, same order, frozen.\nLosslessness is proved by [`docs/archive/CHANGELOG-through-2026-01-01.md.verify.sh`](docs/archive/CHANGELOG-through-2026-01-01.md.verify.sh), which re-derives L1/L2/L3 from git; run it rather\nthan trusting this sentence. Written by `methodology_trim.py` v@VER@.\n\n'
 GOLD_ENTRY = "### 2026-02-01 · [ad hoc] Ledger trim: `CHANGELOG.md` → `docs/archive/CHANGELOG-through-2026-01-01.md` (1 record(s), 1,000 B → 500 B)\n\n**Written by:** `methodology_trim.py` v@VER@ — a tool action, not a session's judgment.\nMoved the oldest **1** record(s) (2026-01-01 → 2026-01-01) out of [`CHANGELOG.md`](CHANGELOG.md) into\n[`docs/archive/CHANGELOG-through-2026-01-01.md`](docs/archive/CHANGELOG-through-2026-01-01.md). Losslessness is asserted by L1 (records-zone concatenation), L2 (zone\npinning) and L3 (record partition), and is **re-derivable** — run [`docs/archive/CHANGELOG-through-2026-01-01.md.verify.sh`](docs/archive/CHANGELOG-through-2026-01-01.md.verify.sh)\nrather than trusting a digest printed here. Live file 1,000 B → 500 B (−50.0%).\n\n"
 GOLD_REBASED = '### 2026-01-01 · [ad hoc] one\n\nsee [a](../../a.md), [b](../../docs/b.md), [u](https://x.org/y), [f](#f) and `[c](c.md)`\n\n'
-FIXTURE_PROOF_TEMPLATE = REPO / "tools" / "fixtures" / "trim-verify-template-1.8.2.sh"
+FIXTURE_PROOF_TEMPLATE = REPO / "tools" / "fixtures" / "trim-verify-template-1.9.0.sh"
 
 
 def to_new_layout(p, runner=True, product=False):
@@ -5566,7 +5566,7 @@ class TestReverifyAcrossTheLayouts(unittest.TestCase):
 
 class TestTheLegacyLayoutIsByteForByteWhatItWas(unittest.TestCase):
     """The shard head, the pointer block and the ledger entry were captured from the 1.7.0 tool and hold on
-    this one; the proof template is compared with a frozen copy of 1.8.2's, the tool this phase changed.
+    this one; the proof template is compared with a frozen copy of 1.9.0's, the tool this phase changed.
     Frozen proofs are never touched; this is the guarantee that a trim in the layout every adopter has
     today writes what it always wrote."""
 
@@ -5587,12 +5587,12 @@ class TestTheLegacyLayoutIsByteForByteWhatItWas(unittest.TestCase):
         got = mod.build_ledger_entry("CHANGELOG.md", self.P, self.P + ".verify.sh", 1, self.SPAN, 1000, 500, "2026-02-01")
         self.assertEqual(got, GOLD_ENTRY.replace("@VER@", mod.TRIM_VERSION))
 
-    def test_the_proof_template_differs_from_1_8_2_in_its_parameter_lines_only(self):
+    def test_the_proof_template_differs_from_1_9_0_in_its_parameter_lines_only(self):
         old = FIXTURE_PROOF_TEMPLATE.read_text(encoding="utf-8")
         new = mod.build_verify(CL, "CHANGELOG.md", self.P)
 
         def norm(t):
-            t = t.replace("methodology_trim.py v1.8.2", "methodology_trim.py vX")
+            t = t.replace("methodology_trim.py v1.9.0", "methodology_trim.py vX")
             t = t.replace("methodology_trim.py v%s" % mod.TRIM_VERSION, "methodology_trim.py vX")
             t = re.sub(r'(?m)^PREFIX = .*$', "PREFIX = <parameter>", t)
             t = re.sub(r'(?m)^PARENT_LINKS = .*\n', "", t)
