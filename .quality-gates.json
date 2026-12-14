@@ -10,7 +10,8 @@
       "threshold": 309,
       "command": "bash bin/tests.sh",
       "extract": "== Summary: (\\d+) passed",
-      "why": "the framework's build equivalent; the passed count is a ratchet — every suite it wires in (dashboard, trim, budget, ratchet units) reports through it"
+      "timeout_seconds": 3600,
+      "why": "the framework's build equivalent; the passed count is a ratchet — every suite it wires in (dashboard, trim, budget, ratchet units) reports through it. timeout_seconds 3600: under macOS's own bash 3.2 and Python 3.9 the suite took 664 s at a moderate load, past the 600 s default, and a gate that outlives its budget reads unmeasured, not passed"
     },
     {
       "name": "tests-sh-failed",
@@ -18,6 +19,7 @@
       "threshold": 0,
       "command": "bash bin/tests.sh",
       "extract": "== Summary: \\d+ passed, (\\d+) failed",
+      "timeout_seconds": 3600,
       "why": "the suite's colour: a count gate passes over a red test (it still ran); this one does not. 0 since the PR #82 merge (Test 9 was the branch-only failure)"
     },
     {
