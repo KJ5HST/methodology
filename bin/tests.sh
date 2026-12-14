@@ -1699,9 +1699,13 @@ GOT45="$(python3 "$SCAN45" "$FIX45" | grep -oE 'BL97-SITE [0-9]+' | awk '{print 
 
 # (3) THE SAME ON THE REAL FILE. Revert one converted site on a COPY -- never the live file -- and
 # the scanner must name that line and no other. The reverting script lives in a heredoc so that
-# its replacement text is not itself a line of this file the scanner reads.
+# its replacement text is not itself a line of this file the scanner reads. The heredoc goes to a
+# temp file and is run from there, not inside a command substitution: macOS's /bin/bash 3.2 reads
+# the body of a heredoc inside $( ) as shell text, and this body holds backslash-quotes (Test 38
+# holds that).
 M45="$(mktemp)"
-LINE45="$(python3 - "$BIN/tests.sh" "$M45" <<'PYM45'
+MUTPY45="$(mktemp)"
+cat > "$MUTPY45" <<'PYM45'
 import re, sys
 src, dst = sys.argv[1], sys.argv[2]
 lines = open(src, encoding="utf-8").read().split("\n")
@@ -1716,7 +1720,7 @@ for i, ln in enumerate(lines):
 open(dst, "w", encoding="utf-8").write("\n".join(lines))
 print(hit)
 PYM45
-)"
+LINE45="$(python3 "$MUTPY45" "$BIN/tests.sh" "$M45")"
 if [ "$LINE45" != "NONE" ] && [ -n "$LINE45" ]; then
     MUT45="$(python3 "$SCAN45" "$M45")"
     MUTTOTAL45="$(grep -oE 'BL97-TOTAL [0-9]+' <<< "$MUT45" | awk '{print $2}')"
@@ -1727,7 +1731,7 @@ if [ "$LINE45" != "NONE" ] && [ -n "$LINE45" ]; then
 else
     fail "scanner control mutation DID NOT APPLY -- no converted \`grep -q PAT <<< \"\$VAR\" && fail\` site left to revert"
 fi
-rm -f "$SCAN45" "$FIX45" "$M45"
+rm -f "$SCAN45" "$FIX45" "$M45" "$MUTPY45"
 
 echo "== Test 37: the ledger hook and the ratchet chain follow the files under methodology/ (RED-first) =="
 # It was measured: once the ledger moved under methodology/, a LATER commit that left the ledger
@@ -1921,6 +1925,68 @@ else
     fail "control mutation DID NOT APPLY: the manifest tie"
 fi
 rm -f "$M37" "$MR37"
+
+echo "== Test 38: no heredoc inside a command substitution: macOS's /bin/bash 3.2 reads its body as shell text (RED-first) =="
+# bash 3.2, the bash macOS ships as /bin/bash, does not read a heredoc body inside $( ) as opaque
+# text: it scans the body's quotes and backticks as shell. A backslash-quote there is a syntax error
+# that `bash -n` reports, so this file did not parse under it while Test 36's mutation script was
+# one; and a backtick inside double quotes can instead mangle the body with exit 0 and a clean
+# `bash -n` (the dirty control below does exactly that). Bash 5 parses both, so a suite that runs
+# only there cannot see it. The rule is no heredoc opened inside $( ) at all: write it to a temp
+# file and run that. (a) needs no old bash: a scan counts the heredocs opened inside $( ) on their
+# own line, in this file and in two controls. (b) where /bin/bash is bash 3: this file parses
+# under it, and the dirty control runs there with a clean `bash -n` and a wrong answer while the
+# clean control gives the right one. Elsewhere (b) is a SKIP. Not seen by the scan: a $( ) opened
+# on an earlier line than its heredoc.
+SCAN38="$(mktemp)"; DIRTY38="$(mktemp)"; CLEAN38="$(mktemp)"
+cat > "$SCAN38" <<'PY38'
+import re, sys
+if sys.argv[1] == "--controls":  # the same body inside $( ) and through a temp file; it prints 3
+    body = 'print("A' + chr(96) * 3 + 'B".count("' + chr(96) + '"))\n'
+    open(sys.argv[2], "w").write('X="$(python3 - <<' + "'PY'\n" + body + 'PY\n)"\necho "got:$X"\n')
+    open(sys.argv[3], "w").write('F="$(mktemp)"\ncat > "$F" <<' + "'PY'\n" + body
+                                 + 'PY\nX="$(python3 "$F")"\nrm -f "$F"\necho "got:$X"\n')
+    sys.exit(0)
+heredoc = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+end, hits = None, []
+for n, ln in enumerate(open(sys.argv[1], encoding="utf-8").read().split("\n"), 1):
+    if end is not None:
+        if ln.strip() == end:
+            end = None
+        continue
+    h = heredoc.search(ln)
+    if h:
+        end = h.group(2)
+        before = ln[:h.start()]
+        if before.count("$(") > before.count(")"):
+            hits.append(n)
+print("HD38-TOTAL %d" % len(hits))
+for n in hits:
+    print("HD38-SITE %d" % n)
+PY38
+python3 "$SCAN38" --controls "$DIRTY38" "$CLEAN38"
+OUT38="$(python3 "$SCAN38" "$BIN/tests.sh")"
+[ "$OUT38" = "HD38-TOTAL 0" ] \
+    && pass "scan: no heredoc in this file is opened inside a command substitution" \
+    || fail "scan: a heredoc is opened inside a command substitution, which bash 3.2 reads as shell text: $(tr '\n' ' ' <<< "$OUT38")"
+DOUT38="$(python3 "$SCAN38" "$DIRTY38")"; COUT38="$(python3 "$SCAN38" "$CLEAN38")"
+[ "$DOUT38" = "$(printf 'HD38-TOTAL 1\nHD38-SITE 1')" ] && [ "$COUT38" = "HD38-TOTAL 0" ] \
+    && pass "control: the scan names the heredoc opened inside \$( ) and passes the same body written to a temp file" \
+    || fail "control: the scan read the dirty control as '$(tr '\n' ' ' <<< "$DOUT38")' and the clean one as '$COUT38'"
+V38="$( { /bin/bash -c 'echo "${BASH_VERSINFO[0]}"'; } 2>/dev/null )"
+if [ "$V38" = "3" ]; then
+    /bin/bash -n "$BIN/tests.sh" >/dev/null 2>&1; rc38=$?
+    [ "$rc38" = "0" ] && pass "this file parses under /bin/bash $(/bin/bash -c 'echo $BASH_VERSION')" \
+        || fail "this file does not parse under /bin/bash $(/bin/bash -c 'echo $BASH_VERSION') (bash -n exits $rc38)"
+    /bin/bash -n "$DIRTY38" >/dev/null 2>&1; n38=$?
+    d38="$(/bin/bash "$DIRTY38" 2>/dev/null | head -1)"; c38="$(/bin/bash "$CLEAN38" 2>/dev/null | head -1)"
+    [ "$n38" = "0" ] && [ "$d38" != "got:3" ] && [ "$c38" = "got:3" ] \
+        && pass "control: under /bin/bash 3.x the dirty control passes bash -n and still answers '$d38', the clean one 'got:3'" \
+        || fail "control: under /bin/bash 3.x the dirty control read bash -n $n38 and answered '$d38', the clean one '$c38' (wanted 0, not got:3, got:3)"
+else
+    skip "/bin/bash is not bash 3 here (major version '${V38:-none}'): the parse under it and its control are not run"
+fi
+rm -f "$SCAN38" "$DIRTY38" "$CLEAN38"
 
 echo "== Summary: $PASS passed, $FAIL failed, $SKIP skipped =="
 [ "$FAIL" = "0" ]
