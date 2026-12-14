@@ -10,7 +10,9 @@ The contract is the four-row table in tools/layout_resolver.py's docstring. Ever
 as well as passing (Learning #12): the scanner section builds trees that must be refused.
 """
 import importlib.util
+import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -39,7 +41,8 @@ def _load_script(name, path):
 
 lr = _load("layout_resolver", HERE / "layout_resolver.py")
 lf = _load("layout_fixtures", HERE / "layout_fixtures.py")
-cll = _load_script("check_layout_literals", REPO / "bin" / "check-layout-literals")
+LITERALS = REPO / "bin" / "check-layout-literals"
+cll = _load_script("check_layout_literals", LITERALS)
 
 
 def touch(root, *rel):
@@ -518,6 +521,80 @@ class TestTheScannerReadsCode(unittest.TestCase):
     def test_unbalanced_resolver_markers_are_a_problem(self):
         text = "# --- layout resolver: " + "BEGIN ---\nx = 1\n"
         self.assertEqual(len(cll.scan_text("starter-kit/t.py", text)[3]), 1)
+
+
+FSTRING_TOOL = '''from pathlib import Path
+A = f"≈{r['tokens']:,} tok"
+B = f"{root}/HANDOFFS.md"
+C = f"see {x} docs/methodology/HOW_TO_USE.md now"
+D = (f"one {a} "
+     f"two CHANGELOG.md {b}")
+E = f"≈ {d['SESSION_NOTES.md']:>{w}} ok"
+G = f"{n:>{w}} ROADMAP.md"
+'''
+
+
+def _older_python():
+    """(path, version) of an interpreter older than 3.12 to read the same text with, or (None, why).
+    macOS ships 3.9 as /usr/bin/python3; LAYOUT_OLD_PYTHON names another."""
+    exe = os.environ.get("LAYOUT_OLD_PYTHON") or "/usr/bin/python3"
+    if not os.path.isfile(exe):
+        return None, "%s does not exist" % exe
+    try:
+        r = subprocess.run([exe, "-c", "import sys; print('%d.%d' % sys.version_info[:2])"],
+                           capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, "%s does not run: %s" % (exe, exc)
+    version = r.stdout.strip()
+    if r.returncode != 0 or not version:
+        return None, "%s does not run (exit %d)" % (exe, r.returncode)
+    if tuple(int(x) for x in version.split(".")) >= (3, 12):
+        return None, "%s is %s, not older than 3.12" % (exe, version)
+    return exe, version
+
+
+class TestAnFStringReadsTheSameOnEveryPython(unittest.TestCase):
+    """Under Python 3.9 the scanner could not read starter-kit/context_budget.py (exit 2, 'cannot be
+    scanned'). Before 3.12 the ast gives an f-string's literal parts the whole f-string's span and the
+    nodes inside its braces shifted columns; the cut at `f"≈{r['tokens']:,} tok"` landed inside the
+    multi-byte character. An f-string is now read through its outermost node, whose span is right on
+    every version. RED-first on 3.9: `problems` named A."""
+
+    def setUp(self):
+        self.sites, self.acked, self.prose, self.problems = cll.scan_text("starter-kit/t.py", FSTRING_TOOL)
+        self.by_line = {s.line: s for s in self.sites}
+
+    def test_no_fstring_is_a_problem(self):
+        self.assertEqual(self.problems, [])
+
+    def test_exactly_the_fstrings_that_name_a_file_are_sites(self):
+        self.assertEqual(site_lines(self.sites), [3, 4, 6, 7, 8])
+
+    def test_a_path_fstring_and_a_message_fstring_keep_their_shapes(self):
+        self.assertEqual((self.by_line[3].shape, self.by_line[3].names), ("path", ("HANDOFFS.md",)))
+        self.assertEqual(self.by_line[4].shape, "text")
+        self.assertIn("layout-path", self.by_line[4].kinds)
+
+    def test_an_older_python_reads_the_fixture_and_this_repository_the_same(self):
+        exe, why = _older_python()
+        if exe is None:
+            self.skipTest("no older interpreter to compare with: " + why)
+        probe = ("import importlib.machinery, importlib.util, json, sys\n"
+                 "sys.dont_write_bytecode = True\n"
+                 "loader = importlib.machinery.SourceFileLoader('c', sys.argv[1])\n"
+                 "m = importlib.util.module_from_spec(importlib.util.spec_from_loader('c', loader))\n"
+                 "loader.exec_module(m)\n"
+                 "s, a, p, e = m.scan_text('starter-kit/t.py', sys.stdin.read())\n"
+                 "print(json.dumps([[x.line, x.shape, list(x.kinds), list(x.names)] for x in s] + [e]))\n")
+        here = [[x.line, x.shape, list(x.kinds), list(x.names)] for x in self.sites] + [self.problems]
+        r = subprocess.run([exe, "-B", "-c", probe, str(LITERALS)], input=FSTRING_TOOL,
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), here, "Python %s reads the fixture differently" % why)
+        old, new = (subprocess.run([py, "-B", str(LITERALS), "--all"], capture_output=True, text=True,
+                                   cwd=str(REPO), timeout=300) for py in (exe, sys.executable))
+        self.assertEqual((old.returncode, old.stdout), (new.returncode, new.stdout),
+                         "Python %s and Python %d.%d report this repository differently" % ((why,) + sys.version_info[:2]))
 
 
 class TestWhatIsNotAMethodologyFileName(unittest.TestCase):

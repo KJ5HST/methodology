@@ -130,14 +130,36 @@ def _segment(raw, node):
             + [raw[last][:node.end_col_offset].decode("utf-8")])
 
 
+def _inside_fstrings(tree):
+    """id -> the outermost f-string, for every node inside one. Before Python 3.12 the ast gives an
+    f-string's literal parts the whole f-string's span, and the nodes inside its braces columns shifted
+    off their text (on 3.9 a cut in `f"≈{r['tokens']:,} tok"` lands inside the multi-byte `≈`, and the
+    file could not be scanned). The outermost f-string's own span is right on every version, so a node
+    inside one is read through it, and the report does not depend on the interpreter."""
+    inside = {}
+    for top in ast.walk(tree):   # breadth first: an outer f-string is met before the ones inside it
+        if isinstance(top, ast.JoinedStr) and id(top) not in inside:
+            for sub in ast.walk(top):
+                if sub is not top:
+                    inside.setdefault(id(sub), top)
+    return inside
+
+
 def _python(rel, text, lines):
     tree = ast.parse(text)
     bare = {id(n.value) for n in ast.walk(tree)
             if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)}
+    inside = _inside_fstrings(tree)
     code, prose = {}, {}   # line -> (kinds, names, shape)
     raw = [l.encode("utf-8") for l in lines]   # ast columns are UTF-8 byte offsets
     for n in ast.walk(tree):
-        if not (isinstance(n, ast.Constant) and isinstance(n.value, str)):
+        if id(n) in inside:
+            continue   # read with its outermost f-string
+        if isinstance(n, ast.JoinedStr):   # the shape is the literal text's: what the braces hold is not text
+            value = "".join(v.value for v in n.values if isinstance(v, ast.Constant) and isinstance(v.value, str))
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+            value = n.value
+        else:
             continue
         for i, part in enumerate(_segment(raw, n)):
             kinds, names = matches(part, raw[n.lineno - 1][:n.col_offset].decode("utf-8") if i == 0 else "")
@@ -147,7 +169,7 @@ def _python(rel, text, lines):
             if id(n) in bare:
                 prose[line] = (kinds, names, "text")
                 continue
-            shape = "text" if re.search(r"\s", n.value) else "path"
+            shape = "text" if re.search(r"\s", value) else "path"
             old = code.get(line)
             if old:
                 shape = "path" if "path" in (old[2], shape) else "text"
