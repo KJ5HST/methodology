@@ -6288,11 +6288,17 @@ class TestBL88P2TrimmerSourceProbe(unittest.TestCase):
                                    'except Exception as LEDGERS:\n    pass\n'),
             "an alias by chained assignment": ('LEDGERS = ALIAS = {"SESSION_NOTES.md": None}\n'
                                                'ALIAS.pop("SESSION_NOTES.md")\n'),
-            "pathologically deep": 'LEDGERS = {"SESSION_NOTES.md": None}\nX = ' + "not " * 100000 + "1\n",
         }
         for label, text in cases.items():
             with self.subTest(case=label):
                 self.assertIsNone(md._parse_trim_ledgers(text))
+        # A source too deep for the parser. Where the parser gives out (3.12: MemoryError or
+        # RecursionError) the reading abstains; where it parses (3.9 parses 100,000 nested `not`s,
+        # measured), the source does say what LEDGERS holds and the reading is right. What is never
+        # allowed is an exception or any other answer. (It demanded None on every interpreter, and
+        # failed on the 3.9 macOS ships.)
+        deep = 'LEDGERS = {"SESSION_NOTES.md": None}\nX = ' + "not " * 100000 + "1\n"
+        self.assertIn(md._parse_trim_ledgers(deep), (None, ["SESSION_NOTES.md"]))
         # CONTROLS: the same shapes read when nothing disturbs them, including the read-only use
         # the trimmer itself makes of the table -- so the abstentions above are not "always None".
         self.assertEqual(md._parse_trim_ledgers('LEDGERS = {"SESSION_NOTES.md": None}\n'),
