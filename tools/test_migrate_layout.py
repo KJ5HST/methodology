@@ -2159,6 +2159,29 @@ class TestTheChecks(Adopter):
         again = subprocess.run(["bash", str(proof)], cwd=self.project, capture_output=True, text=True)
         self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
 
+    def test_reverify_reads_the_moved_real_shard_as_it_read_it_before_the_move(self):
+        """`methodology_trim.py --reverify` read exit 3 [REVERIFY_SHARD_MISMATCH] on every shard this tool
+        moved, with the project's trimmer and with this repository's, because the frozen proof names the
+        shard where the trim wrote it. The shard the project's own trimmer writes re-derives with exit 0
+        before the move, and after it with both copies of the tool."""
+        self.with_real_shard()
+        name = "CHANGELOG-through-2026-09-28.md"
+
+        def reverify(tool, shard):
+            q = subprocess.run([sys.executable, "-B", str(tool), "--reverify", str(shard)], cwd=self.project,
+                               capture_output=True, text=True)
+            return q.returncode, q.stdout + q.stderr
+
+        code, out = reverify(self.project / "methodology_trim.py", self.project / "docs" / "archive" / name)
+        self.assertEqual(code, 0, "control: before the move the shard re-derives\n" + out)
+        r = run_migrate(self.project, "--apply")
+        self.assertEqual(r.returncode, 0, r.out)
+        shard = self.project / "methodology" / "archive" / name
+        for tool in (self.project / "methodology" / "methodology_trim.py", REPO / "starter-kit" / "methodology_trim.py"):
+            code, out = reverify(tool, shard)
+            self.assertEqual(code, 0, "%s after the move:\n%s" % (tool, out))
+            self.assertIn("[REVERIFY_SHARD_MOVED]", out)
+
     def test_a_proof_that_stops_holding_is_reported_exits_4_and_names_the_way_back(self):
         """The shard rehearsal catches a proof that reads its shard by the old path, so the proof here is one a rehearsal
         cannot predict: it depends on the newest commit's subject, which the rehearsal's commit does not share with the

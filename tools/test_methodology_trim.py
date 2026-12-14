@@ -5522,6 +5522,47 @@ class TestReverifyAcrossTheLayouts(unittest.TestCase):
             ok = run_trim(p, "--reverify", rel)
             self.assertEqual(ok.returncode, 0, ok.stdout)
 
+    def _moved(self, tmp, dest):
+        """A legacy trim, committed, then its ledger, shard and proof moved by `git mv` in a commit of
+        their own, the shard and its proof into `dest`: what bin/migrate-layout does when dest is
+        methodology/archive. Returns (repo, the shard's path now, the path its proof names)."""
+        p = make_repo(tmp)
+        run_trim(p, "--file", "CHANGELOG.md", "--write", "--today", "2026-02-01")
+        sh(p, "git", "add", "-A")
+        sh(p, "git", "commit", "-qm", "trim")
+        old = written_shard(p, where="docs/archive").relative_to(p).as_posix()
+        new = "%s/%s" % (dest, Path(old).name)
+        (p / dest).mkdir(parents=True, exist_ok=True)
+        (p / "methodology").mkdir(exist_ok=True)
+        sh(p, "git", "mv", "CHANGELOG.md", "methodology/CHANGELOG.md")
+        sh(p, "git", "mv", old, new)
+        sh(p, "git", "mv", old + ".verify.sh", new + ".verify.sh")
+        sh(p, "git", "commit", "-qm", "move")
+        return p, new, old
+
+    def test_a_shard_moved_into_methodology_archive_is_re_derived(self):
+        """Every shard bin/migrate-layout moved read exit 3 [REVERIFY_SHARD_MISMATCH], because the frozen
+        proof names the shard where the trim wrote it (docs/archive/) and the shard now sits in
+        methodology/archive/. That move, and only that one, is the same shard: it is re-derived against
+        the paths the proof names, and the move is said."""
+        with tempfile.TemporaryDirectory() as tmp:
+            p, new, old = self._moved(tmp, "methodology/archive")
+            r = run_trim(p, "--reverify", new)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertIn("[REVERIFY_VERDICT] exit 0", r.stdout)
+            self.assertIn("[REVERIFY_SHARD_MOVED]", r.stdout)
+            self.assertIn(old, r.stdout, "the note names where the proof says the shard was written")
+            self.assertNotIn("[REVERIFY_SHARD_MISMATCH]", r.stdout)
+
+    def test_a_shard_of_the_same_name_anywhere_else_is_still_refused(self):
+        """CONTROL: the allowance is the migration's one move, not a match by file name."""
+        with tempfile.TemporaryDirectory() as tmp:
+            p, new, old = self._moved(tmp, "elsewhere/archive")
+            r = run_trim(p, "--reverify", new)
+            self.assertEqual(r.returncode, 3, r.stdout)
+            self.assertIn("[REVERIFY_SHARD_MISMATCH]", r.stdout)
+            self.assertNotIn("[REVERIFY_VERDICT]", r.stdout)
+
 
 class TestTheLegacyLayoutIsByteForByteWhatItWas(unittest.TestCase):
     """The shard head, the pointer block and the ledger entry were captured from the 1.7.0 tool and hold on
