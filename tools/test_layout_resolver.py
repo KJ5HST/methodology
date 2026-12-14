@@ -206,8 +206,9 @@ class TestEveryEmbeddedCopyIsByteIdentical(unittest.TestCase):
     A copy that drifted is a second resolver with its own answers. Each tool that embeds the block is
     listed in COPIES."""
 
-    COPIES = ("starter-kit/context_budget.py", "starter-kit/methodology_dashboard.py", "starter-kit/methodology_trim.py",
-              "starter-kit/quality_ratchet.py",   # the gate layer, the trimmer, the budget gate and the dashboard (its tools/ twin is asserted below)
+    COPIES = ("starter-kit/close_out_report.py", "starter-kit/context_budget.py", "starter-kit/methodology_dashboard.py",
+              "starter-kit/methodology_trim.py",
+              "starter-kit/quality_ratchet.py",   # the gate layer, the trimmer, the budget gate, the close-out report and the dashboard (its tools/ twin is asserted below)
               "bin/sync", "bin/status", "bin/check-links",   # the sync layer
               "bin/check-ledger", "bin/check-handoff",   # the checkers' layer
               "bin/migrate-layout")   # the migration tool; each later layer appends the tools it carries
