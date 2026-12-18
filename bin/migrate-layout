@@ -76,6 +76,9 @@ def resolve_layout(root, anchor="SESSION_RUNNER.md"):
 
 
 NEW_DIR = "methodology"
+# The share of a moved file that must be left unchanged for git to follow its history across the move (`git log --follow`),
+# as git's rename detection scores it (`git diff -M`). An apply that would leave any tracked move below it is rolled back.
+RENAME_FLOOR = 90
 # What the tools write beside the methodology files. They are not in
 # the manifest, so the table is here; tools/layout_fixtures.GENERATED is the test suite's copy of it.
 GENERATED = ("dashboard.html", "dashboard_history.jsonl", ".context-budget-history.jsonl",  # layout: ok -- the files the tools generate; this tool moves them
@@ -1126,7 +1129,8 @@ def build_report(project, tier, apply_mode):
     report = {"project": str(root), "canonical": canonical_info(), "layout": None, "tier": tier,
               "mode": "apply" if apply_mode else "dry-run", "status": "ok", "refusals": [], "moves": [],
               "left_in_place": [], "rewrites": [], "not_rewritten": {}, "live_links": {"count": 0, "files": 0, "sites": []},
-              "ledger_entry": None, "ledger_links": [], "rehearsal": None, "commit": None, "checks": None}
+              "ledger_entry": None, "ledger_links": [], "rehearsal": None,
+              "rename_check": {"ran": False, "floor": RENAME_FLOOR, "weak": []}, "commit": None, "checks": None}
     refusals = report["refusals"]
     top = run(root, "rev-parse", "--show-toplevel")
     if top.returncode != 0 or Path(top.stdout.strip()).resolve() != root.resolve():
@@ -1182,6 +1186,11 @@ def build_report(project, tier, apply_mode):
             refusals.append(refusal("rewrite-unsafe", "a file that names a moved path cannot be rewritten faithfully: %s" % e))
     report["rewrites"] = [r.as_report() for r in rewrites]
     report["_rewrites"] = rewrites + ledgers
+    if moves and not refusals and not apply_mode:
+        report["rename_check"] = score_moves(root, moves, report["_rewrites"])
+    elif moves:
+        # An apply does the real thing next, and a refused run has no plan to score: `ran` alone cannot say why it is False.
+        report["rename_check"]["skipped"] = "refused" if refusals else "apply"
     if moves and not refusals:
         report["not_rewritten"] = scan_hits(root, moves, rewrites, tier, report["ledger_links"])
         report["live_links"] = live_links(root, moves, rewrites)
@@ -1226,7 +1235,7 @@ def commit_message(report, moves):
              "",
              "Moved by bin/migrate-layout of the KJ5HST/methodology checkout at %s%s." % (sha, modified),
              "%d file(s) with git mv%s." % (len(tracked), (", %d without git (generated files that .gitignore keeps out of the repository)" % len(plain)) if plain else ""),
-             "Every tracked move is a rename at 90% similarity or better (git diff -M), so git log --follow reaches the history before the move.",
+             "Every tracked move is a rename at %d%% similarity or better (git diff -M), so git log --follow reaches the history before the move." % RENAME_FLOOR,
              "No committed ledger entry and no ledger shard was edited."]
     return "\n".join(lines)
 
@@ -1243,6 +1252,56 @@ def renames_in_index(project):
         else:
             i += 2 if status else 1
     return renames
+
+
+def weak_moves(moves, renames, ledger_src, ledger_bytes, floor=RENAME_FLOOR):
+    """The tracked moves git would not follow: [one line each] for a move that is no rename or one below `floor`.
+    `renames` is {(src, dest): score} as renames_in_index reads it, `ledger_bytes` the action ledger's size before its
+    entry. The one rule the apply and the dry run share."""
+    weak = []
+    for m in moves:
+        if m["tracked"]:
+            score = renames.get((m["src"], m["dest"]))
+            if score is None or score < floor:
+                why = "not a rename" if score is None else "%d%%" % score
+                if m["src"] == ledger_src:
+                    why += ": the ledger is too small to take its entry and stay a rename at %d%% (it holds %d bytes); migrate after it has more entries" % (floor, ledger_bytes)
+                weak.append("%s -> %s (%s)" % (m["src"], m["dest"], why))
+    return weak
+
+
+def score_moves(root, moves, rewrites):
+    """Rehearse the apply's commit in a throwaway clone and score every tracked move as the apply will: the same moves,
+    the same rewritten files, git's own rename detection. Returns the rename check the report carries:
+    {"ran", "floor", "weak"} and, when the clone could not be made, "error"."""
+    check = {"ran": False, "floor": RENAME_FLOOR, "weak": []}
+    ledger_src, ledger_final = ledger_location(root, moves)
+    by_final = {rw.final: rw for rw in rewrites}
+    tmp = tempfile.mkdtemp(prefix="migrate-score-")
+    try:
+        clone = Path(tmp) / "clone"
+        # --shared: the clone reads the project's objects where they are (a 99 MB history clones in 0.5 s, against 13 s
+        # for --no-local) and writes its own new ones to its own directory, so the project is read and never written.
+        r = subprocess.run(["git", "clone", "-q", "--shared", str(root), str(clone)], capture_output=True, text=True)
+        if r.returncode != 0:
+            check["error"] = "the rehearsal clone failed: " + r.stderr.strip()[-200:]
+            return check
+        for m in moves:
+            if m["tracked"]:
+                (clone / m["dest"]).parent.mkdir(parents=True, exist_ok=True)
+                r = run(clone, "mv", m["src"], m["dest"])
+                if r.returncode != 0:
+                    check["error"] = "git mv %s %s failed in the clone: %s" % (m["src"], m["dest"], r.stderr.strip())
+                    return check
+        for rw in rewrites:
+            (clone / rw.final).write_text(rw.new, encoding="utf-8")
+            run(clone, "add", "--", rw.final)
+        size = len(by_final[ledger_final].old.encode("utf-8")) if ledger_final in by_final else 0
+        check["weak"] = weak_moves(moves, renames_in_index(clone), ledger_src, size)
+        check["ran"] = True
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return check
 
 
 def rollback(root, done_plain, methodology_existed):
@@ -1374,19 +1433,11 @@ def apply_migration(report, trailers, skip_checks=False):
                 raise RuntimeError("git add %s failed: %s" % (rw.final, r.stderr.strip()))
         for m in moves:
             remove_empty_parents(root, m["src"])
+        size = len(rewrites_by_final[ledger_final].old.encode("utf-8")) if ledger_final in rewrites_by_final else 0
         renames = renames_in_index(root)
-        weak = []
-        for m in moves:
-            if m["tracked"]:
-                score = renames.get((m["src"], m["dest"]))
-                if score is None or score < 90:
-                    why = "not a rename" if score is None else "%d%%" % score
-                    if m["src"] == ledger_src:
-                        size = len(rewrites_by_final[ledger_final].old.encode("utf-8")) if ledger_final in rewrites_by_final else 0
-                        why += ": the ledger is too small to take its entry and stay a rename at 90%% (it holds %d bytes); migrate after it has more entries" % size
-                    weak.append("%s -> %s (%s)" % (m["src"], m["dest"], why))
+        weak = weak_moves(moves, renames, ledger_src, size)
         if weak:
-            raise RuntimeError("a moved file would fall below 90% similarity, so git log --follow could not reach its history: "
+            raise RuntimeError("a moved file would fall below %d%% similarity, so git log --follow could not reach its history: " % RENAME_FLOOR
                                + ", ".join(weak))
         parent = run(root, "rev-parse", "HEAD").stdout.strip()
         message = commit_message(report, moves) + (("\n\n" + "\n".join(trailers)) if trailers else "")
@@ -1448,6 +1499,18 @@ def render_text(report):
         for rw in report["rewrites"]:
             out.append("  %s (%d replacement(s))" % (rw["path"], rw["replacements"]))
             out.extend("    " + line for line in rw["diff"].splitlines())
+    check = report.get("rename_check") or {}
+    if check.get("weak"):
+        out.append("")
+        out.append("WARNING: an --apply of this plan would be rolled back and change nothing: a moved file would fall below %d%% similarity, "
+                   "so git log --follow could not reach its history (rehearsed in a throwaway clone, scored by git):" % check["floor"])
+        out.extend("  " + w for w in check["weak"])
+    elif check.get("error"):
+        out.append("")
+        out.append("rename check: not run (%s); an --apply scores every move itself and rolls back any it cannot keep" % check["error"])
+    elif check.get("ran"):
+        out.append("")
+        out.append("rename check: every tracked move stays a rename at %d%% or better (rehearsed in a throwaway clone, scored by git)" % check["floor"])
     if report.get("ledger_links"):
         links = report["ledger_links"]
         out.append("")

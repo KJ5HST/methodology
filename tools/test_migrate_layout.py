@@ -2591,6 +2591,103 @@ class TestASmallLedgerIsRefusedWithAReason(Adopter):
         self.assertIn("%d bytes" % len(seed.encode("utf-8")), error)
 
 
+# --- the dry run scores every move the way the apply will, and warns of a rollback before it happens ---
+
+class TestWhichMovesWouldBeRolledBack(unittest.TestCase):
+    """The rule the apply and the dry run share, as a function: a tracked move is weak when git does not call it a
+    rename or calls it one below the floor."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = _load_script("migrate_layout", MIGRATE)
+
+    MOVES = [{"src": "a.md", "dest": "methodology/a.md", "tracked": True},
+             {"src": "CHANGELOG.md", "dest": "methodology/CHANGELOG.md", "tracked": True},
+             {"src": "dashboard.html", "dest": "methodology/dashboard.html", "tracked": False}]
+
+    def test_the_floor_is_ninety_and_a_move_at_the_floor_is_kept(self):
+        self.assertEqual(self.m.RENAME_FLOOR, 90)
+        renames = {("a.md", "methodology/a.md"): 90, ("CHANGELOG.md", "methodology/CHANGELOG.md"): 100}
+        self.assertEqual(self.m.weak_moves(self.MOVES, renames, "CHANGELOG.md", 0), [])
+
+    def test_a_move_below_the_floor_and_a_move_git_does_not_see_as_a_rename_are_both_named(self):
+        renames = {("a.md", "methodology/a.md"): 89}
+        got = self.m.weak_moves(self.MOVES, renames, "CHANGELOG.md", 5000)
+        self.assertEqual(got[0], "a.md -> methodology/a.md (89%)")
+        self.assertTrue(got[1].startswith("CHANGELOG.md -> methodology/CHANGELOG.md (not a rename: the ledger is too small to take its entry"), got[1])
+        self.assertIn("(it holds 5000 bytes)", got[1])
+        self.assertIn("at 90%", got[1])
+        self.assertEqual(len(got), 2, "a file that is not tracked is moved plainly and has no score")
+
+    def test_the_floor_is_a_parameter_so_a_lower_one_keeps_what_ninety_refuses(self):
+        renames = {("a.md", "methodology/a.md"): 85, ("CHANGELOG.md", "methodology/CHANGELOG.md"): 100}
+        self.assertEqual(len(self.m.weak_moves(self.MOVES, renames, "CHANGELOG.md", 0)), 1)
+        self.assertEqual(self.m.weak_moves(self.MOVES, renames, "CHANGELOG.md", 0, floor=50), [])
+        low = {("a.md", "methodology/a.md"): 49, ("CHANGELOG.md", "methodology/CHANGELOG.md"): 100}
+        self.assertEqual(self.m.weak_moves(self.MOVES, low, "CHANGELOG.md", 0, floor=50), ["a.md -> methodology/a.md (49%)"])
+
+
+class TestTheDryRunScoresTheMoves(Adopter):
+    """A project with a short ledger gets a clean dry run and then a rolled-back apply. The dry run now rehearses the
+    commit in a clone, scores every tracked move as the apply will, and says which ones would be rolled back."""
+
+    def seed_only_ledger(self):
+        seed = (REPO / "starter-kit" / "CHANGELOG.md").read_text(encoding="utf-8")
+        (self.project / "CHANGELOG.md").write_text(seed, encoding="utf-8")
+        self.commit("a ledger with no entries yet")
+        return seed
+
+    def test_a_project_whose_moves_all_hold_reports_none_weak_and_writes_nothing(self):
+        before, objects = tree_state(self.project), git(self.project, "count-objects", "-v")
+        r = run_migrate(self.project)
+        self.assertEqual(r.returncode, 0, r.out)
+        self.assertEqual(tree_state(self.project), before, "the rehearsal changed the project")
+        self.assertEqual(git(self.project, "count-objects", "-v"), objects, "the rehearsal wrote objects into the project's repository")
+        self.assertEqual(r.report["rename_check"], {"ran": True, "floor": 90, "weak": []})
+        text = run_migrate(self.project, json_out=False).out
+        self.assertNotIn("WARNING", text)
+        self.assertIn("every tracked move stays a rename at 90% or better", text)
+
+    def test_a_ledger_too_small_to_take_its_entry_is_named_before_the_apply_and_the_apply_says_the_same(self):
+        seed = self.seed_only_ledger()
+        before = tree_state(self.project)
+        dry = run_migrate(self.project)
+        self.assertEqual(dry.returncode, 0, dry.out)
+        self.assertEqual(tree_state(self.project), before)
+        check = dry.report["rename_check"]
+        self.assertTrue(check["ran"])
+        self.assertEqual(len(check["weak"]), 1, check)
+        self.assertIn("CHANGELOG.md -> methodology/CHANGELOG.md", check["weak"][0])
+        self.assertIn("too small to take its entry", check["weak"][0])
+        self.assertIn("it holds %d bytes" % len(seed.encode("utf-8")), check["weak"][0])
+        text = run_migrate(self.project, json_out=False).out
+        self.assertIn("WARNING", text)
+        self.assertIn("--apply of this plan would be rolled back", text)
+        self.assertIn(check["weak"][0], text)
+        applied = run_migrate(self.project, "--apply")
+        self.assertEqual(applied.returncode, 3, applied.out)
+        self.assertIn(", ".join(check["weak"]), applied.report["commit"]["error"], "the dry run and the apply disagree")
+
+    def test_a_ledger_git_does_not_see_as_a_rename_at_all_is_named_as_such(self):
+        (self.project / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
+        self.commit("a ledger of one line")
+        check = run_migrate(self.project).report["rename_check"]
+        self.assertEqual(len(check["weak"]), 1, check)
+        self.assertIn("(not a rename: the ledger is too small", check["weak"][0])
+        self.assertIn("it holds 12 bytes", check["weak"][0])
+
+    def test_a_refused_run_does_not_rehearse(self):
+        (self.project / "README.md").write_text("a change nobody committed\n", encoding="utf-8")
+        r = run_migrate(self.project)
+        self.assertEqual(r.returncode, 1, r.out)
+        self.assertEqual(r.report["rename_check"], {"ran": False, "floor": 90, "weak": [], "skipped": "refused"})
+
+    def test_an_apply_does_not_rehearse_what_it_is_about_to_do(self):
+        r = run_migrate(self.project, "--apply")
+        self.assertEqual(r.returncode, 0, r.out)
+        self.assertEqual(r.report["rename_check"], {"ran": False, "floor": 90, "weak": [], "skipped": "apply"})
+
+
 # --- the links in a ledger's header follow the move; no entry is touched ---
 
 HOW_TO = "docs/methodology/HOW_TO_USE.md"
