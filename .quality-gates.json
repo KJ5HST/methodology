@@ -85,7 +85,7 @@
     {
       "name": "migrate-layout-unit-tests",
       "direction": "min",
-      "threshold": 282,
+      "threshold": 304,
       "command": "python3 tools/test_migrate_layout.py",
       "extract": "Ran (\\d+) tests",
       "timeout_seconds": 3600,
