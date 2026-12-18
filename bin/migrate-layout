@@ -22,6 +22,10 @@ A tree that is already migrated, with a companion still at its root, is topped u
 the rewrites of the names that point at it (CLAUDE.md, and the two configs where the layout keeps them), one commit and
 one ledger entry. Every link in a live document to a file the move takes is listed, none rewritten.
 
+The two ledgers (CHANGELOG.md, HANDOFFS.md) are the exception for their HEADERS: a link there to a file the move
+takes is re-aimed at its new place, because a header is not an entry. The first record and everything after it,
+a fenced example, a URL and a file that does not move are left as they are; the dry run lists each link it will change.
+
 Exit: 0 a dry run or a migration done, or nothing to do · 1 refused · 2 usage or a failure · 3 an apply that was
 rolled back · 4 an apply that committed and whose after-checks differ from its before-checks, or that left the
 tree dirty (the commit stands; the report names the `git revert` that undoes it).
@@ -39,7 +43,7 @@ import sys
 import tempfile
 import warnings
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _manifest import DISTRIBUTION, TRACKED, SEED, NEW_LAYOUT  # noqa: E402  (bin/ on sys.path)
@@ -371,14 +375,15 @@ def rewrite_json(text, mapping):
     return text, count
 
 
-def ledger_location(root, moves):
-    """(path now, path once the moves are done) of the action ledger, or (None, None) when the project has none."""
+def ledger_location(root, moves, name="CHANGELOG.md"):  # layout: ok -- the action ledger's own file name
+    """(path now, path once the moves are done) of a ledger (the action ledger unless `name` says another), or
+    (None, None) when the project has none."""
     for m in moves:
-        if m["src"] == "CHANGELOG.md":  # layout: ok -- the ledger's own file name
+        if m["src"] == name:
             return m["src"], m["dest"]
-    kind, directory, _found = resolve_layout(root, "CHANGELOG.md")  # layout: ok -- the resolver's anchor
+    kind, directory, _found = resolve_layout(root, name)
     if kind in ("legacy", "new"):
-        rel = Path(directory, "CHANGELOG.md").relative_to(root).as_posix()  # layout: ok -- the ledger's own file name
+        rel = Path(directory, name).relative_to(root).as_posix()
         return rel, rel
     return None, None
 
@@ -448,9 +453,76 @@ def insert_entry(text, entry, month):
     return text[:start] + "## " + month + "\n\n" + block + text[start:]
 
 
-def ledger_entry_text(report, moves, rewritten, today):
+def header_end(text, name):
+    """Where a ledger's records begin: the offset of the first record outside a fenced block, or the end of the text
+    when it has none. A record of CHANGELOG.md (or any ledger but HANDOFFS.md) is a month heading or a dated entry
+    heading, as first_heading reads it; a receipt in HANDOFFS.md is a fenced block whose info string is `handoff`,
+    and the seed's example of one sits inside a four-backtick fence, which is not a record. Unsafe when a fence
+    never closes before the first record."""
+    if name != "HANDOFFS.md":  # layout: ok -- the ledger's own file name
+        found = first_heading(text)
+        return len(text) if found is None else found[0]
+    fence, offset = None, 0
+    for line in text.split("\n"):
+        f = FENCE_RE.match(line)
+        if fence is None:
+            if f:
+                if f.group(2).strip() == "handoff":
+                    return offset
+                fence = (f.group(1)[0], len(f.group(1)))
+        elif f and f.group(1)[0] == fence[0] and len(f.group(1)) >= fence[1] and not f.group(2).strip():
+            fence = None
+        offset += len(line) + 1
+    if fence is not None:
+        raise Unsafe("the ledger has a code fence that never closes, so its header cannot be told from its receipts")
+    return len(text)
+
+
+def relative_target(target, dest, final):
+    """`target` (a link as written) re-aimed at `dest`, a project-relative path, from a document at `final`: the
+    same style (a rooted link stays rooted, a percent-encoded one stays encoded) and the same #fragment or ?query."""
+    t = target.strip()
+    cut = re.search(r"[#?]", t)
+    suffix = t[cut.start():] if cut else ""
+    path = "/" + dest if t.startswith("/") else posixpath.relpath(dest, posixpath.dirname(final) or ".")
+    return (quote(path, safe="/") if "%" in t[:cut.start() if cut else len(t)] else path) + suffix
+
+
+def rewrite_header_links(text, doc, final, moved, name):
+    """The ledger `text`, which sits at `doc` now and will sit at `final`, with every link in its HEADER to a file in
+    `moved` ({where it is now: where it will be}) re-aimed at the file's new place. A header is not an entry, so
+    rewriting it does not touch what a ledger forbids editing: nothing from the first record on is read, and a link in
+    a fenced example, to a URL or to a file that does not move is left as it is. Returns (the new text, one
+    {"line", "from", "to"} for each link changed)."""
+    end = header_end(text, name)
+    head = text[:end]
+    edits, changes = {}, []
+    for number, start, stop, target in link_spans(head):
+        resolved = resolve_link(doc, target)
+        if resolved not in moved:
+            continue
+        new = relative_target(target, moved[resolved], final)
+        if new != target:
+            edits.setdefault(number, []).append((start, stop, new))
+            changes.append({"line": number, "from": target, "to": new})
+    if not edits:
+        return text, []
+    lines = head.splitlines(keepends=True)
+    for number, spans in edits.items():
+        line = lines[number - 1]
+        for start, stop, new in sorted(spans, reverse=True):
+            line = line[:start] + new + line[stop:]
+        lines[number - 1] = line
+    return "".join(lines) + text[end:], changes
+
+
+def ledger_entry_text(report, moves, rewritten, today, header_links=None):
+    """The ledger's one entry. `header_links` is (links, files) when the links in the ledgers' headers were rewritten."""
     sha = (report["canonical"]["sha"] or "an unknown commit")[:7]
     edited = ", ".join("`%s`" % f for f in rewritten) if rewritten else "no file (none named a moved path)"
+    if header_links:
+        edited += "; the links in the headers of the ledgers (%d link%s in %d file%s) were rewritten too" % (
+            header_links[0], "" if header_links[0] == 1 else "s", header_links[1], "" if header_links[1] == 1 else "s")
     if is_top_up(moves):
         names = ", ".join("`%s`" % m["src"] for m in moves)
         return ("### %s · [ad hoc] Layout top-up: %s now lives under `methodology/` (tier %s, %d file%s)\n\n"
@@ -465,7 +537,9 @@ def ledger_entry_text(report, moves, rewritten, today):
 
 def plan_rewrites(root, moves, tier, report):
     """The edits that go with the moves: the .gitignore entries and CLAUDE.md and the two configs that name a moved
-    path, and the one ledger entry. Returns (the Rewrite records of those files, the ledger's Rewrite or None)."""
+    path, the links in the headers of the two ledgers, and the one ledger entry. Returns (the Rewrite records of the
+    first files, the Rewrite records of the ledgers: the action ledger's, which carries the entry, and the receipt
+    ledger's when its header names a moved file)."""
     root = Path(root)
     mapping = logical_map(moves, tier)
     moved = {m["src"]: m["dest"] for m in moves}
@@ -489,15 +563,33 @@ def plan_rewrites(root, moves, tier, report):
         where, _final = config_location(root, moves, name)
         if where is not None:
             add(where, lambda s: rewrite_json(s, mapping))
-    ledger = None
-    src, final = ledger_location(root, moves)
-    if src is not None:
+    ledgers, links, texts = [], [], {}
+    for name in ("HANDOFFS.md", "CHANGELOG.md"):  # layout: ok -- the two ledgers' own file names
+        src, final = ledger_location(root, moves, name)
+        if src is None:
+            continue
         old = (root / src).read_text(encoding="utf-8")
+        try:
+            new, changes = rewrite_header_links(old, src, final, moved, name)
+        except Unsafe:
+            if name != "HANDOFFS.md":  # layout: ok -- the receipt ledger's own file name
+                raise  # the action ledger's entry cannot be placed either: the plan is refused
+            new, changes = old, []  # the receipt ledger's header cannot be told from its receipts: it is left as it is
+        links += [dict(c, file=src, final=final) for c in changes]
+        texts[name] = (src, final, old, new, len(changes))
+    report["ledger_links"] = sorted(links, key=lambda c: (c["file"], c["line"]))
+    files = len({c["file"] for c in links})
+    src, final, old, new, n = texts.get("HANDOFFS.md", (None,) * 5)  # layout: ok -- the receipt ledger's own file name
+    if src is not None and n:
+        ledgers.append(Rewrite(src, final, old, new, n))
+    if "CHANGELOG.md" in texts:  # layout: ok -- the action ledger's own file name
+        src, final, old, new, n = texts["CHANGELOG.md"]  # layout: ok -- same
         today = datetime.date.today()
-        entry = ledger_entry_text(report, moves, [r.final for r in rewrites], today.isoformat())
-        ledger = Rewrite(src, final, old, insert_entry(old, entry, today.strftime("%Y-%m")), 1)
+        entry = ledger_entry_text(report, moves, [r.final for r in rewrites], today.isoformat(),
+                                  (len(links), files) if links else None)
+        ledgers.insert(0, Rewrite(src, final, old, insert_entry(new, entry, today.strftime("%Y-%m")), 1 + n))
         report["ledger_entry"] = {"path": final, "text": entry}
-    return rewrites, ledger
+    return rewrites, ledgers
 
 
 LEDGER_FILES = ("CHANGELOG.md", "HANDOFFS.md", "SESSION_NOTES.md")  # layout: ok -- the ledgers whose links are counted
@@ -777,7 +869,7 @@ def vscodeignore_exposure(text, mapping):
 DIR_RE = re.compile(r"(?<![\w./~-])docs/(?:methodology/?|archive/?)(?![\w.-])")  # layout: ok -- the two directories the move empties, searched for in prose
 
 
-def scan_hits(root, moves, rewrites, tier):
+def scan_hits(root, moves, rewrites, tier, ledger_links=()):
     """Every tracked file that still names a moved path and that the tool will not edit, by category: a person decides
     these (a CI filter, a harness rule, a hook copy, a link in the project's own docs). A ledger's links are counted and
     never listed, since a committed entry is never rewritten. The files the tool moves unedited (the framework's own
@@ -793,9 +885,14 @@ def scan_hits(root, moves, rewrites, tier):
 
     A root `.Rbuildignore` is also read for what its regular expressions cover (`pattern_exposure`), since a pattern
     names no file the scan could find, and its row gains `patterns`. So is a root `.vscodeignore`, for what vsce's
-    glob matching covers (`vscodeignore_exposure`); a pattern list for any other program is listed and never judged."""
+    glob matching covers (`vscodeignore_exposure`); a pattern list for any other program is listed and never judged.
+
+    A line of a ledger's header whose link the tool rewrites (`ledger_links`) is not counted: it will name the file's new place."""
     root = Path(root)
     mapping = logical_map(moves, tier)
+    done_lines = {}
+    for c in ledger_links:
+        done_lines.setdefault(c["file"], set()).add(c["line"])
     out = {c: {"mentions": 0, "files": 0, "sites": [], "paths": []} for c in CATEGORIES}
     out["hooks"]["runs_moved_tool"] = 0
     if not mapping:
@@ -815,6 +912,8 @@ def scan_hits(root, moves, rewrites, tier):
         found = set()
         first = first_code = None
         for number, line in enumerate(text.splitlines(), 1):
+            if cat == "ledger" and number in done_lines.get(path, ()):
+                continue
             spans = [(m.start(), m.end(), m.group(0)) for m in pattern.finditer(line)] if not rewritten else []
             names = [s[2] for s in spans]
             if cat == "hooks":
@@ -913,8 +1012,9 @@ INLINE_LINK_RE = re.compile(r"\]\(\s*(?:<([^<>]*)>|((?:[^()\s]|\([^()\s]*\))+))"
 REF_DEF_RE = re.compile(r"^ {0,3}\[[^\]]+\]:[ \t]*(?:<([^<>]*)>|(\S+))")
 
 
-def link_targets(text):
-    """[(line number, target as written)] of every link outside a fenced block; a fence is read as first_heading reads one."""
+def link_spans(text):
+    """[(line number, start, end, target as written)] of every link outside a fenced block, where start and end are the
+    target's place in its line; a fence is read as first_heading reads one."""
     out, fence = [], None
     for number, line in enumerate(text.splitlines(), 1):
         f = FENCE_RE.match(line)
@@ -926,11 +1026,15 @@ def link_targets(text):
             fence = (f.group(1)[0], len(f.group(1)))
             continue
         ref = REF_DEF_RE.match(line)
-        if ref:
-            out.append((number, ref.group(1) if ref.group(1) is not None else ref.group(2)))
-        for m in INLINE_LINK_RE.finditer(line):
-            out.append((number, m.group(1) if m.group(1) is not None else m.group(2)))
+        for m in ([ref] if ref else []) + list(INLINE_LINK_RE.finditer(line)):
+            g = 1 if m.group(1) is not None else 2
+            out.append((number, m.start(g), m.end(g), m.group(g)))
     return out
+
+
+def link_targets(text):
+    """[(line number, target as written)] of every link outside a fenced block; a fence is read as first_heading reads one."""
+    return [(number, target) for number, _start, _end, target in link_spans(text)]
 
 
 def resolve_link(doc, target):
@@ -1022,7 +1126,7 @@ def build_report(project, tier, apply_mode):
     report = {"project": str(root), "canonical": canonical_info(), "layout": None, "tier": tier,
               "mode": "apply" if apply_mode else "dry-run", "status": "ok", "refusals": [], "moves": [],
               "left_in_place": [], "rewrites": [], "not_rewritten": {}, "live_links": {"count": 0, "files": 0, "sites": []},
-              "ledger_entry": None, "rehearsal": None, "commit": None, "checks": None}
+              "ledger_entry": None, "ledger_links": [], "rehearsal": None, "commit": None, "checks": None}
     refusals = report["refusals"]
     top = run(root, "rev-parse", "--show-toplevel")
     if top.returncode != 0 or Path(top.stdout.strip()).resolve() != root.resolve():
@@ -1070,16 +1174,16 @@ def build_report(project, tier, apply_mode):
         # later (rewrite-unsafe) leaves the lists rehearsed and leaves no marker.
         report["rehearsal"]["skipped"] = "refused"
     report["moves"], report["left_in_place"] = moves, sorted(left, key=lambda x: x["path"])
-    rewrites, ledger = [], None
+    rewrites, ledgers = [], []
     if moves and not refusals:
         try:
-            rewrites, ledger = plan_rewrites(root, moves, tier, report)
+            rewrites, ledgers = plan_rewrites(root, moves, tier, report)
         except Unsafe as e:
             refusals.append(refusal("rewrite-unsafe", "a file that names a moved path cannot be rewritten faithfully: %s" % e))
     report["rewrites"] = [r.as_report() for r in rewrites]
-    report["_rewrites"] = rewrites + ([ledger] if ledger else [])
+    report["_rewrites"] = rewrites + ledgers
     if moves and not refusals:
-        report["not_rewritten"] = scan_hits(root, moves, rewrites, tier)
+        report["not_rewritten"] = scan_hits(root, moves, rewrites, tier, report["ledger_links"])
         report["live_links"] = live_links(root, moves, rewrites)
     if not refusals and not present:
         report["status"] = "nothing-to-do"
@@ -1344,6 +1448,13 @@ def render_text(report):
         for rw in report["rewrites"]:
             out.append("  %s (%d replacement(s))" % (rw["path"], rw["replacements"]))
             out.extend("    " + line for line in rw["diff"].splitlines())
+    if report.get("ledger_links"):
+        links = report["ledger_links"]
+        out.append("")
+        out.append("ledger headers (%d link(s) in %d file(s) re-aimed at the new place; a header is not an entry, so no entry is touched):"
+                   % (len(links), len({c["file"] for c in links})))
+        for c in links:
+            out.append("  %s:%d  %s -> %s" % (c["file"], c["line"], c["from"], c["to"]))
     if report["not_rewritten"]:
         out.append("")
         out.append("not rewritten (reported for a person to decide):")

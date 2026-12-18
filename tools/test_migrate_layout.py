@@ -2591,6 +2591,167 @@ class TestASmallLedgerIsRefusedWithAReason(Adopter):
         self.assertIn("%d bytes" % len(seed.encode("utf-8")), error)
 
 
+# --- the links in a ledger's header follow the move; no entry is touched ---
+
+HOW_TO = "docs/methodology/HOW_TO_USE.md"
+APPARATUS = "docs/methodology/FRAMEWORK_APPARATUS.md"
+MOVED_DOCS = {HOW_TO: "methodology/HOW_TO_USE.md", APPARATUS: "methodology/FRAMEWORK_APPARATUS.md"}
+
+
+class TestTheHeaderOfALedgerFollowsTheMove(unittest.TestCase):
+    """A ledger's header is not an entry, so a link in it to a file the move takes is rewritten; a link in an entry,
+    in a fenced example, to a file that does not move or to a URL is not. The rules, called as functions."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = _load_script("migrate_layout", MIGRATE)
+
+    LEDGER = ("# Changelog\n"                                                                              # 1
+              "\n"                                                                                         # 2
+              "See [the guide](docs/methodology/HOW_TO_USE.md#top \"a title\") and\n"                      # 3
+              "[the rules](docs/methodology/FRAMEWORK_APPARATUS.md#the-action-ledger), or the [site](https://example.org/HOW_TO_USE.md),\n"  # 4
+              "or [a file that stays](docs/other.md).\n"                                                    # 5
+              "\n"                                                                                         # 6
+              "```\n"                                                                                      # 7
+              "[an example](docs/methodology/HOW_TO_USE.md)\n"                                              # 8
+              "```\n"                                                                                      # 9
+              "\n"                                                                                         # 10
+              "[ref]: docs/methodology/HOW_TO_USE.md\n"                                                     # 11
+              "\n"                                                                                         # 12
+              "## 2026-09\n"                                                                               # 13
+              "\n"                                                                                         # 14
+              "### 2026-09-01 · [ad hoc] An entry\n"                                                       # 15
+              "\n"                                                                                         # 16
+              "Read [the guide](docs/methodology/HOW_TO_USE.md) first.\n")                                  # 17
+
+    def test_the_header_ends_where_the_first_record_begins_and_a_fenced_example_is_not_a_record(self):
+        text = self.LEDGER
+        self.assertEqual(self.m.header_end(text, "CHANGELOG.md"), text.index("## 2026-09"))
+        self.assertEqual(self.m.header_end("# H\n[a](x.md)\n", "CHANGELOG.md"), len("# H\n[a](x.md)\n"),
+                         "a ledger with no record yet is all header")
+        wrapped = "# H\n````\n```handoff\nsession: S1\n```\n````\n[l](x.md)\n"
+        self.assertEqual(self.m.header_end(wrapped, "HANDOFFS.md"), len(wrapped),
+                         "the seed's example receipt sits inside a four-backtick fence: it is not a receipt")
+        real = wrapped + "```handoff\nsession: S2\n```\n"
+        self.assertEqual(self.m.header_end(real, "HANDOFFS.md"), real.index("```handoff\nsession: S2"))
+
+    def test_each_link_in_the_header_to_a_moved_file_is_rewritten_relative_to_where_the_ledger_will_be(self):
+        new, changes = self.m.rewrite_header_links(self.LEDGER, "CHANGELOG.md", "methodology/CHANGELOG.md", MOVED_DOCS, "CHANGELOG.md")
+        lines = new.split("\n")
+        self.assertIn('See [the guide](HOW_TO_USE.md#top "a title") and', lines)
+        self.assertIn("[the rules](FRAMEWORK_APPARATUS.md#the-action-ledger), or the [site](https://example.org/HOW_TO_USE.md),", lines)
+        self.assertIn("[ref]: HOW_TO_USE.md", lines)
+        self.assertEqual([(c["line"], c["from"], c["to"]) for c in changes],
+                         [(3, "docs/methodology/HOW_TO_USE.md#top", "HOW_TO_USE.md#top"),
+                          (4, "docs/methodology/FRAMEWORK_APPARATUS.md#the-action-ledger", "FRAMEWORK_APPARATUS.md#the-action-ledger"),
+                          (11, "docs/methodology/HOW_TO_USE.md", "HOW_TO_USE.md")])
+
+    def test_nothing_else_changes_not_an_entry_not_a_fenced_example_not_a_url_not_a_file_that_stays(self):
+        new, _changes = self.m.rewrite_header_links(self.LEDGER, "CHANGELOG.md", "methodology/CHANGELOG.md", MOVED_DOCS, "CHANGELOG.md")
+        old_lines, new_lines = self.LEDGER.split("\n"), new.split("\n")
+        self.assertEqual(len(old_lines), len(new_lines))
+        self.assertEqual([n for n, (a, b) in enumerate(zip(old_lines, new_lines), 1) if a != b], [3, 4, 11])
+        self.assertEqual(new[new.index("## 2026-09"):], self.LEDGER[self.LEDGER.index("## 2026-09"):], "a record was edited")
+
+    def test_a_ledger_that_stays_at_the_root_points_into_methodology_and_a_rooted_link_stays_rooted(self):
+        text = "# H\n[a](docs/methodology/HOW_TO_USE.md) [b](/docs/methodology/HOW_TO_USE.md)\n"
+        new, _c = self.m.rewrite_header_links(text, "CHANGELOG.md", "CHANGELOG.md", MOVED_DOCS, "CHANGELOG.md")
+        self.assertEqual(new, "# H\n[a](methodology/HOW_TO_USE.md) [b](/methodology/HOW_TO_USE.md)\n")
+
+    def test_a_percent_encoded_target_stays_encoded_and_a_second_run_changes_nothing(self):
+        moved = {"docs/methodology/A B.md": "methodology/A B.md"}
+        new, changes = self.m.rewrite_header_links("# H\n[a](docs/methodology/A%20B.md)\n", "CHANGELOG.md",
+                                                   "methodology/CHANGELOG.md", moved, "CHANGELOG.md")
+        self.assertEqual(new, "# H\n[a](A%20B.md)\n")
+        again, more = self.m.rewrite_header_links(new, "methodology/CHANGELOG.md", "methodology/CHANGELOG.md", moved, "CHANGELOG.md")
+        self.assertEqual((again, more), (new, []))
+
+    def test_a_ledger_with_nothing_to_rewrite_comes_back_equal(self):
+        text = "# H\n[a](https://example.org/x.md)\n\n## 2026-09\n\n### 2026-09-01 · [ad hoc] E\n"
+        self.assertEqual(self.m.rewrite_header_links(text, "CHANGELOG.md", "methodology/CHANGELOG.md", MOVED_DOCS, "CHANGELOG.md"), (text, []))
+
+
+class TestAMoveRewritesTheLinksInTheLedgerHeaders(Adopter):
+    """Through the command: an adopter whose ledger headers still carry the old seed's links to docs/methodology/."""
+
+    CHANGELOG_OLD = "`FRAMEWORK_APPARATUS.md` §The Action Ledger, which `bin/sync`"
+    CHANGELOG_LINK = "[§The Action Ledger](docs/methodology/FRAMEWORK_APPARATUS.md#the-action-ledger), which `bin/sync`"
+    HANDOFFS_OLD = "subsection of `FRAMEWORK_APPARATUS.md` §The Action Ledger."
+    HANDOFFS_LINK = "subsection of [§The Action Ledger](docs/methodology/FRAMEWORK_APPARATUS.md#the-action-ledger)."
+
+    def setUp(self):
+        super().setUp()
+        self.plain = run_migrate(self.project).report  # the project as the base builds it, before the old links go in
+        for name, old, link in (("CHANGELOG.md", self.CHANGELOG_OLD, self.CHANGELOG_LINK),
+                                ("HANDOFFS.md", self.HANDOFFS_OLD, self.HANDOFFS_LINK)):
+            text = (self.project / name).read_text(encoding="utf-8")
+            self.assertEqual(text.count(old), 1, "the fixture no longer matches the seed's header in %s" % name)
+            (self.project / name).write_text(text.replace(old, link), encoding="utf-8")
+        self.commit("ledger headers that still link to docs/methodology/")
+
+    def test_apply_rewrites_the_header_links_of_both_ledgers_and_nothing_else_in_them(self):
+        r = run_migrate(self.project, "--apply")
+        self.assertEqual(r.returncode, 0, r.out)
+        for name, old, link in (("CHANGELOG.md", self.CHANGELOG_OLD, self.CHANGELOG_LINK),
+                                ("HANDOFFS.md", self.HANDOFFS_OLD, self.HANDOFFS_LINK)):
+            after = (self.project / "methodology" / name).read_text(encoding="utf-8")
+            self.assertIn(link.replace("docs/methodology/", ""), after, name)
+            self.assertNotIn("docs/methodology/FRAMEWORK_APPARATUS.md#the-action-ledger", after.split("## 20")[0], name)
+        for name, old_line, link_line in (("CHANGELOG.md", self.CHANGELOG_LINK, self.CHANGELOG_LINK),
+                                          ("HANDOFFS.md", self.HANDOFFS_LINK, self.HANDOFFS_LINK)):
+            diff = git(self.project, "diff", "-M", "HEAD~1", "HEAD", "--", "methodology/" + name, name)
+            removed = [l for l in diff.splitlines() if l.startswith("-") and not l.startswith("---")]
+            self.assertEqual(removed, ["-" + old_line], "%s: more than its one header line changed" % name)
+
+    def test_a_link_in_an_entry_is_not_rewritten(self):
+        run_migrate(self.project, "--apply")
+        after = (self.project / "methodology" / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("[the guide](docs/methodology/HOW_TO_USE.md)", after, "entry 3's link was rewritten")
+
+    def test_the_dry_run_lists_every_rewritten_link_and_writes_nothing(self):
+        before = tree_state(self.project)
+        r = run_migrate(self.project)
+        self.assertEqual(r.returncode, 0, r.out)
+        self.assertEqual(tree_state(self.project), before)
+        got = sorted((c["file"], c["from"], c["to"]) for c in r.report["ledger_links"])
+        self.assertEqual(got, [("CHANGELOG.md", "docs/methodology/FRAMEWORK_APPARATUS.md#the-action-ledger", "FRAMEWORK_APPARATUS.md#the-action-ledger"),
+                               ("HANDOFFS.md", "docs/methodology/FRAMEWORK_APPARATUS.md#the-action-ledger", "FRAMEWORK_APPARATUS.md#the-action-ledger")])
+        text = run_migrate(self.project, json_out=False).out
+        self.assertIn("ledger headers", text)
+        self.assertIn("FRAMEWORK_APPARATUS.md#the-action-ledger", text)
+
+    def test_a_project_with_no_such_link_reports_none(self):
+        self.assertEqual(self.plain["ledger_links"], [])
+
+    def test_the_count_of_ledger_mentions_leaves_out_the_links_the_tool_rewrote(self):
+        r = run_migrate(self.project)
+        self.assertEqual(r.report["not_rewritten"]["ledger"]["mentions"], self.plain["not_rewritten"]["ledger"]["mentions"])
+
+    def test_the_ledger_entry_says_the_headers_were_edited_and_no_entry_was(self):
+        run_migrate(self.project, "--apply")
+        after = (self.project / "methodology" / "CHANGELOG.md").read_text(encoding="utf-8")
+        entry = after[after.index("### 20"):].split("\n### ")[0]
+        self.assertRegex(entry, r"the links in the headers of the ledgers \(2 links in 2 files\)")
+        self.assertIn("No older entry or shard was edited", entry)
+
+    def test_a_receipt_ledger_whose_header_cannot_be_read_is_left_as_it_is_and_the_plan_goes_on(self):
+        # a fence that never closes: the receipts cannot be told from the header, so no link in it is touched
+        text = (self.project / "HANDOFFS.md").read_text(encoding="utf-8")
+        opened = "`````\n" + text  # five backticks: the seed holds no line that could close it
+        (self.project / "HANDOFFS.md").write_text(opened, encoding="utf-8")
+        self.commit("a receipt ledger with a fence that never closes")
+        r = run_migrate(self.project, "--apply")
+        self.assertEqual(r.returncode, 0, r.out)
+        self.assertEqual((self.project / "methodology" / "HANDOFFS.md").read_text(encoding="utf-8"), opened)
+        self.assertEqual([c["file"] for c in r.report["ledger_links"]], ["CHANGELOG.md"], "the action ledger's header is still read")
+
+    def test_a_tier_one_run_leaves_the_ledgers_at_the_root_and_points_their_header_links_into_methodology(self):
+        r = run_migrate(self.project, "--tier", "1", "--apply")
+        self.assertEqual(r.returncode, 0, r.out)
+        after = (self.project / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("[§The Action Ledger](methodology/FRAMEWORK_APPARATUS.md#the-action-ledger), which `bin/sync`", after)
+
+
 # --- PROJECT_LEARNINGS.md joins the move as a companion ---
 
 LEARNINGS = "PROJECT_LEARNINGS.md"
