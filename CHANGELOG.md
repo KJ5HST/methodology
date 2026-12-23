@@ -44,6 +44,20 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ## 2026-12
 
+### 2026-12-23 · [ad hoc] Comments posted on PR #99 (ready to land, five answers, three follow-ups) and issue #97 (open the port once #99 lands)
+
+- **Action (non-commit):** each read back from the API, identical to the text the operator approved.
+  [#99](https://github.com/KJ5HST/methodology/pull/99#issuecomment-8001057679): keep the 3600 s budget, drop the rename
+  floor to 50%, keep both small fixes in the branch, nothing more to itemise, keep the ratio; asked for a follow-up PR with
+  the floor change and three `bin/migrate-layout` fixes (a submodule at `docs/methodology`, CRLF ledgers, header links to
+  files that stay). [#97](https://github.com/KJ5HST/methodology/issues/97#issuecomment-8001058845): his port becomes 1.10.1
+  after #99.
+
+### 2026-12-23 · [ad hoc] Land PR #99 (in progress)
+
+- **Action:** session S47 claimed on `main`, on the operator's "do it": merge PR #99 at `f1fa1d2` locally, run the whole
+  ratchet on a clean clone, push.
+
 ### 2026-12-12 · [ad hoc] S46 close-out — five PRs merged, #101 and #95 closed, #99 sent back, #97 left for rmsharp's fix
 
 - **Action:** S46's receipt completed in `HANDOFFS.md`. The reviewers' findings are kept in an internal review in the

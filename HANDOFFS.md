@@ -8,6 +8,13 @@ This repository dogfoods its own methodology: every session records a durable, m
 ---
 
 ```handoff
+session: S47
+date: 2026-12-23
+status: pending
+active_task: Land PR #99 (the methodology/ directory and bin/migrate-layout) at f1fa1d2 on the operator's "do it": local merge, one full quality_ratchet.py run on a clean clone, push, read back. IN PROGRESS.
+```
+
+```handoff
 session: S46
 date: 2026-12-12
 status: complete
