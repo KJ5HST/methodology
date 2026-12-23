@@ -92,6 +92,26 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
   says "closes #101") and #95 (#103 says "Fixes #95"). Every PR head was re-read unchanged first. Gates on a clean
   clone of `85b8d40`: `quality_ratchet: 12/12 pass · 0 fail · 0 unmeasured · results fb25d2187d31 · manifest
   72428f7c2188`.
+### 2026-12-17 · [ad hoc] PR #99 — a `methodology/` directory for a project's framework files, and `bin/migrate-layout` to move a project there
+
+- **Action:** a project may keep every file the framework puts into it in one directory, `methodology/` (the new
+  layout); today 18 sit at its root and 12 under `docs/methodology/` (the legacy layout, which keeps working). The
+  manifest's second table, `NEW_LAYOUT`, and `bin/_manifest_reader.py` give each of the 30 files its place there; one
+  resolver block, embedded byte for byte in each shipped tool and asserted equal by the suite, decides which layout a
+  project is in. `bin/sync --layout auto|legacy|new`, `bin/status`, `bin/check-links --layout`, `bin/check-ledger`,
+  `bin/check-handoff`, dashboard 2.22.0, `context_budget.py` 1.4.0, `quality_ratchet.py` 1.5.0,
+  `methodology_trim.py` 1.10.0 and `close_out_report.py` 1.2.0 read either layout, and the framework's documents name
+  each other by bare file name so they hold in both. `bin/migrate-layout` (canonical-only) moves a legacy project in
+  one commit and is a dry run unless `--apply`: every tracked move stays a rename at 90% or better, so
+  `git log --follow` reaches the history before the move, and the apply rolls back whole if one does not; the dry run
+  rehearses that commit in a clone and names any move the apply would roll back; the links in a ledger's header are
+  re-aimed at the new place and no entry is edited; `--reverify` accepts a shard the move carried.
+  `bin/check-layout-literals` keeps a tool from naming a root path where it must not. Gates 12 → 18: the new
+  `layout-unit-tests`, `checker-layout-unit-tests`, `sync-layout-unit-tests`, `migrate-layout-unit-tests`,
+  `migrate-layout-unit-tests-failed` and `layout-literals`; `tests-sh-passed` and `tests-sh-failed` get a 3600 s
+  budget because the shell suite outran the ratchet's 600 s default under macOS's bash 3.2 and Python 3.9, where it
+  now parses (Test 38). The release version, `README.md` and `CLAUDE.md` are unchanged: release notes would be a
+  separate pull request.
 
 ### 2026-12-12 · [ad hoc] Ratchet: three floors raised to what the merged tree measures
 
