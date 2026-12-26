@@ -40,7 +40,7 @@
     {
       "name": "trimmer-unit-tests",
       "direction": "min",
-      "threshold": 320,
+      "threshold": 334,
       "command": "python3 tools/test_methodology_trim.py",
       "extract": "Ran (\\d+) tests"
     },
