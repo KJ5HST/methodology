@@ -44,6 +44,29 @@ than trusting this sentence. Written by `methodology_trim.py` v1.5.0.
 
 ## 2026-12
 
+### 2026-12-23 · [issue #97] The trim proof judges the change that moved records into the shard, not the newest commit that added it (`TRIM_VERSION` 1.10.1)
+
+- **Action:** fixes <https://github.com/KJ5HST/methodology/issues/97>. The frozen proof found the trim commit with `git log
+  --diff-filter=A -1 -- <shard>`, the newest commit that added the shard. After a shard is deleted and restored, the newest
+  add is the restore commit, in which the ledger did not change, so none of the shard's records counted as archived and a
+  trim that had lost a record printed `OK: L1, L2/front-matter, L3 hold`; `--reverify` read the same. In `VERIFY_TEMPLATE`
+  (`starter-kit/methodology_trim.py`) the walk now lists every add (`git -c log.follow=false log --topo-order
+  --diff-filter=A`) and `find_trim` judges the newest change that took records out of the ledger and put them in the shard:
+  the working tree against HEAD first (a trim not yet committed), then each add against its parent, newest first. A restore
+  takes nothing out of the ledger and is passed over, and a note says how many were. The issue's first suggestion, the
+  OLDEST add, was measured and not taken: after a trim is reverted and written again under the same name the oldest add is
+  the reverted trim, and a lossy second trim then reads OK (`test_after_a_revert_the_second_trim_is_the_one_judged` runs
+  that narrowed walk and pins it). With no such change the proof now FAILS where it printed OK having compared nothing: a
+  shard first added by a merge commit (the walk reads no merge diffs), or added after its records had left the ledger; in a
+  shallow clone that is exit 3. `log.follow` is switched off for the walk because under `log.follow=true` git reads a new
+  shard as a copy of the ledger and answers with the commits that added the ledger. Measured with the issue's own repro
+  script: the last proof exits 0 under 1.10.0 and exits 1 under 1.10.1, naming the missing record.
+  `tools/test_methodology_trim.py`: `TestTheProofJudgesTheTrimNotTheNewestAdd`, 14 tests, 11 red on 1.10.0 and all green;
+  the helpers `sh` and `run_trim` now give their commands `stdin=subprocess.DEVNULL` (a command that reads an inherited
+  stdin once hung a whole run of the file for three days, silently); 334 tests (2 skipped), up from 320; the
+  `trimmer-unit-tests` gate 320 → 334, a tightening. Proofs already written keep the old walk; `--reverify` applies this
+  one. A patch release: no new finding code, and a trim writes what it wrote, its proof apart.
+
 ### 2026-12-23 · [ad hoc] Comments posted on PR #99 (ready to land, five answers, three follow-ups) and issue #97 (open the port once #99 lands)
 
 - **Action (non-commit):** each read back from the API, identical to the text the operator approved.
